@@ -88,6 +88,7 @@ export default function RootLayout() {
           <Stack screenOptions={{ headerShown: false }}>
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="grouping" />
+            <Stack.Screen name="rotation" />
             <Stack.Screen name="oauth/callback" />
           </Stack>
           <StatusBar style="auto" />

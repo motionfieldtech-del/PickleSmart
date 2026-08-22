@@ -158,7 +158,7 @@ export default function HomeScreen() {
           <ActionButton
             description="查看輪轉排程功能入口"
             icon="sync"
-            onPress={() => showComingSoon("輪轉排程")}
+            onPress={() => router.push("/rotation" as never)}
             testID="rotation-button"
             title="輪轉排程"
           />

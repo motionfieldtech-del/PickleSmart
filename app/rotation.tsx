@@ -1,0 +1,539 @@
+import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
+import { useMemo, useState, type ComponentProps } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+
+import { ScreenContainer } from "@/components/screen-container";
+import { demoPlayers, type Player } from "@/lib/grouping";
+import { demoRotationStrategy, type CourtAssignment, type RotationRound } from "@/lib/rotation";
+
+type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
+
+function SummaryItem({ icon, value, label }: { icon: IconName; value: string; label: string }) {
+  return (
+    <View style={styles.summaryItem}>
+      <MaterialCommunityIcons color="#0F766E" name={icon} size={23} />
+      <Text style={styles.summaryValue}>{value}</Text>
+      <Text style={styles.summaryLabel}>{label}</Text>
+    </View>
+  );
+}
+
+function CourtPlayer({ player }: { player: Player }) {
+  return (
+    <View style={styles.courtPlayerCard}>
+      <View style={[styles.avatar, player.gender === "女" ? styles.avatarFemale : styles.avatarMale]}>
+        <Text style={styles.avatarText}>{player.name.slice(0, 1)}</Text>
+      </View>
+      <View style={styles.courtPlayerTextGroup}>
+        <Text numberOfLines={1} style={styles.courtPlayerName}>{player.name}</Text>
+        <Text style={styles.courtPlayerLevel}>{player.skillLevel.toFixed(1)} 級</Text>
+      </View>
+    </View>
+  );
+}
+
+function CourtCard({ court }: { court: CourtAssignment }) {
+  return (
+    <View style={[styles.courtCard, court.courtNumber === 1 ? styles.courtOne : court.courtNumber === 2 ? styles.courtTwo : styles.courtThree]}>
+      <View style={styles.courtHeader}>
+        <View style={styles.courtTitleRow}>
+          <MaterialCommunityIcons color="#17312D" name="tennis" size={23} />
+          <Text style={styles.courtTitle}>球場 {court.courtNumber}</Text>
+        </View>
+        <Text style={styles.courtCount}>4 位球友</Text>
+      </View>
+      <View style={styles.courtPlayerGrid}>
+        {court.players.map((player) => (
+          <CourtPlayer key={player.id} player={player} />
+        ))}
+      </View>
+    </View>
+  );
+}
+
+function RoundSection({ round, emphasis }: { round: RotationRound; emphasis: boolean }) {
+  return (
+    <View style={[styles.roundSection, emphasis && styles.roundSectionEmphasis]}>
+      <View style={styles.roundHeader}>
+        <View>
+          <Text style={styles.roundTitle}>第 {round.roundNumber} 輪</Text>
+          <View style={styles.roundTimeRow}>
+            <MaterialCommunityIcons color="#52706A" name="clock-outline" size={18} />
+            <Text style={styles.roundTime}>{round.timeLabel}</Text>
+          </View>
+        </View>
+        {emphasis ? (
+          <View style={styles.currentBadge}>
+            <Text style={styles.currentBadgeText}>目前輪次</Text>
+          </View>
+        ) : null}
+      </View>
+      <View style={styles.courtList}>
+        {round.courts.map((court) => (
+          <CourtCard court={court} key={court.courtNumber} />
+        ))}
+      </View>
+    </View>
+  );
+}
+
+export default function RotationScreen() {
+  const router = useRouter();
+  const [revision, setRevision] = useState(0);
+  const [currentRoundIndex, setCurrentRoundIndex] = useState(0);
+  const [showFullSchedule, setShowFullSchedule] = useState(false);
+  const [notice, setNotice] = useState("目前顯示示範資料；日後可替換為正式輪轉演算法。");
+
+  const schedule = useMemo(() => demoRotationStrategy.createSchedule(demoPlayers, revision), [revision]);
+  const currentRound = schedule.rounds[currentRoundIndex];
+  const displayedRounds = showFullSchedule ? schedule.rounds : [currentRound];
+  const isLastRound = currentRoundIndex === schedule.rounds.length - 1;
+
+  const handleNextRound = () => {
+    if (isLastRound) {
+      setNotice("目前已是第 4 輪。您可查看完整排程或重新產生輪轉。 ");
+      return;
+    }
+
+    const nextRoundIndex = currentRoundIndex + 1;
+    setCurrentRoundIndex(nextRoundIndex);
+    setShowFullSchedule(false);
+    setNotice(`已切換至第 ${nextRoundIndex + 1} 輪，請依各球場安排上場。`);
+  };
+
+  const handleRegenerate = () => {
+    setRevision((current) => current + 1);
+    setCurrentRoundIndex(0);
+    setShowFullSchedule(false);
+    setNotice("已重新產生另一個示範輪轉方案，並回到第 1 輪。 ");
+  };
+
+  const handleToggleFullSchedule = () => {
+    setShowFullSchedule((current) => !current);
+    setNotice(showFullSchedule ? `已切換為第 ${currentRoundIndex + 1} 輪的檢視。` : "已顯示第 1 至第 4 輪完整排程。");
+  };
+
+  return (
+    <ScreenContainer edges={["top", "bottom", "left", "right"]}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <View style={styles.topBar}>
+          <Pressable
+            accessibilityLabel="返回首頁"
+            accessibilityRole="button"
+            onPress={() => router.replace("/")}
+            style={({ pressed }) => [styles.backButton, pressed && styles.buttonPressed]}
+            testID="rotation-back-home-button"
+          >
+            <MaterialCommunityIcons color="#0F766E" name="arrow-left" size={26} />
+          </Pressable>
+          <View style={styles.titleGroup}>
+            <Text style={styles.pageTitle}>今日輪轉排程</Text>
+            <Text style={styles.pageSubtitle}>社區晨間歡樂打 · 示範資料</Text>
+          </View>
+        </View>
+
+        <View style={styles.summaryCard}>
+          <SummaryItem icon="account-group-outline" label="球員" value="12 位" />
+          <View style={styles.summaryDivider} />
+          <SummaryItem icon="tennis" label="球場" value="3 面" />
+          <View style={styles.summaryDivider} />
+          <SummaryItem icon="sync" label="輪次" value="4 輪" />
+        </View>
+
+        <View style={styles.strategyNote}>
+          <MaterialCommunityIcons color="#0F766E" name="information-outline" size={22} />
+          <Text style={styles.strategyNoteText}>
+            示範策略：每輪全員上場，盡量減少重複同場並讓球員輪換不同球場。
+          </Text>
+        </View>
+
+        {displayedRounds.map((round) => (
+          <RoundSection emphasis={round.roundNumber === currentRound.roundNumber} key={round.roundNumber} round={round} />
+        ))}
+
+        <View style={styles.metricCard}>
+          <View style={styles.metricIcon}>
+            <MaterialCommunityIcons color="#FFFFFF" name="shuffle-variant" size={23} />
+          </View>
+          <View style={styles.metricTextGroup}>
+            <Text style={styles.metricTitle}>示範排程摘要</Text>
+            <Text style={styles.metricDescription}>
+              重複同場搭配 {schedule.repeatPartnerCount} 次；每位球員至少輪換 {schedule.minimumCourtVariety} 面球場。
+            </Text>
+          </View>
+        </View>
+
+        <Pressable
+          accessibilityLabel={showFullSchedule ? "只看本輪" : "查看完整排程"}
+          accessibilityRole="button"
+          onPress={handleToggleFullSchedule}
+          style={({ pressed }) => [styles.fullScheduleButton, pressed && styles.buttonPressed]}
+          testID="toggle-full-schedule-button"
+        >
+          <MaterialCommunityIcons color="#0F766E" name={showFullSchedule ? "eye-off-outline" : "view-list-outline"} size={23} />
+          <Text style={styles.fullScheduleButtonText}>{showFullSchedule ? "只看本輪" : "查看完整排程"}</Text>
+        </Pressable>
+
+        <Pressable
+          accessibilityLabel="下一輪"
+          accessibilityRole="button"
+          disabled={isLastRound}
+          onPress={handleNextRound}
+          style={({ pressed }) => [styles.nextRoundButton, isLastRound && styles.nextRoundButtonDisabled, pressed && !isLastRound && styles.buttonPressed]}
+          testID="next-round-button"
+        >
+          <Text style={styles.nextRoundButtonText}>{isLastRound ? "已是最後一輪" : "下一輪"}</Text>
+          <MaterialCommunityIcons color="#FFFFFF" name={isLastRound ? "check-circle-outline" : "arrow-right"} size={24} />
+        </Pressable>
+
+        <Pressable
+          accessibilityLabel="重新產生輪轉"
+          accessibilityRole="button"
+          onPress={handleRegenerate}
+          style={({ pressed }) => [styles.regenerateButton, pressed && styles.buttonPressed]}
+          testID="regenerate-rotation-button"
+        >
+          <MaterialCommunityIcons color="#0F766E" name="refresh" size={23} />
+          <Text style={styles.regenerateButtonText}>重新產生輪轉</Text>
+        </Pressable>
+
+        <View accessibilityLiveRegion="polite" style={styles.notice}>
+          <MaterialCommunityIcons color="#0F766E" name="information-outline" size={20} />
+          <Text style={styles.noticeText}>{notice}</Text>
+        </View>
+      </ScrollView>
+    </ScreenContainer>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: {
+    flexGrow: 1,
+    gap: 16,
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 28,
+  },
+  topBar: {
+    alignItems: "center",
+    flexDirection: "row",
+    minHeight: 52,
+  },
+  backButton: {
+    alignItems: "center",
+    backgroundColor: "#E3F1EC",
+    borderRadius: 15,
+    height: 48,
+    justifyContent: "center",
+    width: 48,
+  },
+  titleGroup: {
+    flex: 1,
+    marginLeft: 12,
+  },
+  pageTitle: {
+    color: "#17312D",
+    fontSize: 24,
+    fontWeight: "800",
+    lineHeight: 31,
+  },
+  pageSubtitle: {
+    color: "#5D716D",
+    fontSize: 14,
+    fontWeight: "600",
+    lineHeight: 20,
+  },
+  summaryCard: {
+    alignItems: "stretch",
+    backgroundColor: "#FFFFFF",
+    borderColor: "#D7E5E0",
+    borderRadius: 20,
+    borderWidth: 1,
+    flexDirection: "row",
+    paddingVertical: 13,
+  },
+  summaryItem: {
+    alignItems: "center",
+    flex: 1,
+    gap: 2,
+  },
+  summaryValue: {
+    color: "#17312D",
+    fontSize: 18,
+    fontWeight: "800",
+    lineHeight: 25,
+  },
+  summaryLabel: {
+    color: "#5D716D",
+    fontSize: 13,
+    fontWeight: "700",
+    lineHeight: 18,
+  },
+  summaryDivider: {
+    backgroundColor: "#DDE9E5",
+    width: 1,
+  },
+  strategyNote: {
+    alignItems: "flex-start",
+    backgroundColor: "#EAF5F1",
+    borderColor: "#CBE3DA",
+    borderRadius: 16,
+    borderWidth: 1,
+    flexDirection: "row",
+    gap: 8,
+    padding: 13,
+  },
+  strategyNoteText: {
+    color: "#315D55",
+    flex: 1,
+    fontSize: 14,
+    fontWeight: "600",
+    lineHeight: 21,
+  },
+  roundSection: {
+    backgroundColor: "#FFFFFF",
+    borderColor: "#D7E5E0",
+    borderRadius: 21,
+    borderWidth: 1,
+    gap: 14,
+    padding: 15,
+  },
+  roundSectionEmphasis: {
+    borderColor: "#0F766E",
+    borderWidth: 1.5,
+  },
+  roundHeader: {
+    alignItems: "center",
+    flexDirection: "row",
+    justifyContent: "space-between",
+  },
+  roundTitle: {
+    color: "#17312D",
+    fontSize: 22,
+    fontWeight: "800",
+    lineHeight: 30,
+  },
+  roundTimeRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 5,
+  },
+  roundTime: {
+    color: "#52706A",
+    fontSize: 15,
+    fontWeight: "700",
+    lineHeight: 21,
+  },
+  currentBadge: {
+    backgroundColor: "#0F766E",
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  currentBadgeText: {
+    color: "#FFFFFF",
+    fontSize: 12,
+    fontWeight: "800",
+    lineHeight: 17,
+  },
+  courtList: {
+    gap: 10,
+  },
+  courtCard: {
+    borderRadius: 17,
+    gap: 11,
+    padding: 13,
+  },
+  courtOne: {
+    backgroundColor: "#E0F2EE",
+  },
+  courtTwo: {
+    backgroundColor: "#E8EEF9",
+  },
+  courtThree: {
+    backgroundColor: "#FFF3D6",
+  },
+  courtHeader: {
+    alignItems: "center",
+    flexDirection: "row",
+    justifyContent: "space-between",
+  },
+  courtTitleRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 7,
+  },
+  courtTitle: {
+    color: "#17312D",
+    fontSize: 19,
+    fontWeight: "800",
+    lineHeight: 26,
+  },
+  courtCount: {
+    color: "#42645E",
+    fontSize: 14,
+    fontWeight: "700",
+    lineHeight: 20,
+  },
+  courtPlayerGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    justifyContent: "space-between",
+  },
+  courtPlayerCard: {
+    alignItems: "center",
+    backgroundColor: "#FFFFFF",
+    borderRadius: 12,
+    flexDirection: "row",
+    gap: 7,
+    minHeight: 53,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    width: "48.5%",
+  },
+  avatar: {
+    alignItems: "center",
+    borderRadius: 999,
+    height: 33,
+    justifyContent: "center",
+    width: 33,
+  },
+  avatarFemale: {
+    backgroundColor: "#E9E6FA",
+  },
+  avatarMale: {
+    backgroundColor: "#DCEFF9",
+  },
+  avatarText: {
+    color: "#28534D",
+    fontSize: 15,
+    fontWeight: "800",
+    lineHeight: 20,
+  },
+  courtPlayerTextGroup: {
+    flex: 1,
+  },
+  courtPlayerName: {
+    color: "#17312D",
+    fontSize: 15,
+    fontWeight: "800",
+    lineHeight: 20,
+  },
+  courtPlayerLevel: {
+    color: "#617975",
+    fontSize: 12,
+    fontWeight: "700",
+    lineHeight: 17,
+  },
+  metricCard: {
+    alignItems: "center",
+    backgroundColor: "#155E58",
+    borderRadius: 18,
+    flexDirection: "row",
+    gap: 11,
+    padding: 15,
+  },
+  metricIcon: {
+    alignItems: "center",
+    backgroundColor: "#287B73",
+    borderRadius: 13,
+    height: 44,
+    justifyContent: "center",
+    width: 44,
+  },
+  metricTextGroup: {
+    flex: 1,
+  },
+  metricTitle: {
+    color: "#FFFFFF",
+    fontSize: 17,
+    fontWeight: "800",
+    lineHeight: 24,
+  },
+  metricDescription: {
+    color: "#D6E4E0",
+    fontSize: 13,
+    fontWeight: "600",
+    lineHeight: 19,
+  },
+  fullScheduleButton: {
+    alignItems: "center",
+    backgroundColor: "#FFFFFF",
+    borderColor: "#0F766E",
+    borderRadius: 18,
+    borderWidth: 1.5,
+    flexDirection: "row",
+    gap: 8,
+    justifyContent: "center",
+    minHeight: 60,
+    paddingHorizontal: 16,
+  },
+  fullScheduleButtonText: {
+    color: "#0F766E",
+    fontSize: 18,
+    fontWeight: "800",
+    lineHeight: 25,
+  },
+  nextRoundButton: {
+    alignItems: "center",
+    backgroundColor: "#0F766E",
+    borderRadius: 18,
+    flexDirection: "row",
+    gap: 8,
+    justifyContent: "center",
+    minHeight: 62,
+    paddingHorizontal: 16,
+  },
+  nextRoundButtonDisabled: {
+    backgroundColor: "#7C9490",
+  },
+  nextRoundButtonText: {
+    color: "#FFFFFF",
+    fontSize: 20,
+    fontWeight: "800",
+    lineHeight: 27,
+  },
+  regenerateButton: {
+    alignItems: "center",
+    backgroundColor: "#FFF7E1",
+    borderColor: "#E6C979",
+    borderRadius: 18,
+    borderWidth: 1,
+    flexDirection: "row",
+    gap: 8,
+    justifyContent: "center",
+    minHeight: 60,
+    paddingHorizontal: 16,
+  },
+  regenerateButtonText: {
+    color: "#785300",
+    fontSize: 18,
+    fontWeight: "800",
+    lineHeight: 25,
+  },
+  notice: {
+    alignItems: "flex-start",
+    backgroundColor: "#FFFFFF",
+    borderColor: "#D7E5E0",
+    borderRadius: 14,
+    borderWidth: 1,
+    flexDirection: "row",
+    gap: 8,
+    minHeight: 48,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  noticeText: {
+    color: "#315D55",
+    flex: 1,
+    fontSize: 14,
+    fontWeight: "600",
+    lineHeight: 20,
+  },
+  buttonPressed: {
+    opacity: 0.88,
+    transform: [{ scale: 0.98 }],
+  },
+});
