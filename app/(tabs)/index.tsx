@@ -1,4 +1,5 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
 import { useEffect, useState, type ComponentProps } from "react";
 import {
   Pressable,
@@ -44,6 +45,7 @@ function ActionButton({ icon, title, description, onPress, testID }: ActionButto
 }
 
 export default function HomeScreen() {
+  const router = useRouter();
   const [attendance, setAttendance] = useState(initialAttendance);
   const [notice, setNotice] = useState("歡迎使用 PickleSmart");
 
@@ -149,7 +151,7 @@ export default function HomeScreen() {
           <ActionButton
             description="查看今日分組功能入口"
             icon="account-group-outline"
-            onPress={() => showComingSoon("今日分組")}
+            onPress={() => router.push("/grouping" as never)}
             testID="grouping-button"
             title="今日分組"
           />
