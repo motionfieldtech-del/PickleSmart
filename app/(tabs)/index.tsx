@@ -1,48 +1,433 @@
-import { ScrollView, Text, View, TouchableOpacity } from "react-native";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { useEffect, useState, type ComponentProps } from "react";
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 
 import { ScreenContainer } from "@/components/screen-container";
+import { initialAttendance, toggleAttendance } from "@/lib/attendance";
 
-/**
- * Home Screen - NativeWind Example
- *
- * This template uses NativeWind (Tailwind CSS for React Native).
- * You can use familiar Tailwind classes directly in className props.
- *
- * Key patterns:
- * - Use `className` instead of `style` for most styling
- * - Theme colors: use tokens directly (bg-background, text-foreground, bg-primary, etc.); no dark: prefix needed
- * - Responsive: standard Tailwind breakpoints work on web
- * - Custom colors defined in tailwind.config.js
- */
-export default function HomeScreen() {
+type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
+
+type ActionButtonProps = {
+  icon: IconName;
+  title: string;
+  description: string;
+  onPress: () => void;
+  testID: string;
+};
+
+function ActionButton({ icon, title, description, onPress, testID }: ActionButtonProps) {
   return (
-    <ScreenContainer className="p-6">
-      <ScrollView contentContainerStyle={{ flexGrow: 1 }}>
-        <View className="flex-1 gap-8">
-          {/* Hero Section */}
-          <View className="items-center gap-2">
-            <Text className="text-4xl font-bold text-foreground">Welcome</Text>
-            <Text className="text-base text-muted text-center">
-              Edit app/(tabs)/index.tsx to get started
-            </Text>
-          </View>
+    <Pressable
+      accessibilityHint={description}
+      accessibilityLabel={title}
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [styles.actionButton, pressed && styles.buttonPressed]}
+      testID={testID}
+    >
+      <View style={styles.actionIcon}>
+        <MaterialCommunityIcons color="#0F766E" name={icon} size={27} />
+      </View>
+      <View style={styles.actionTextGroup}>
+        <Text style={styles.actionTitle}>{title}</Text>
+        <Text style={styles.actionDescription}>{description}</Text>
+      </View>
+      <MaterialCommunityIcons color="#7F938F" name="chevron-right" size={25} />
+    </Pressable>
+  );
+}
 
-          {/* Example Card */}
-          <View className="w-full max-w-sm self-center bg-surface rounded-2xl p-6 shadow-sm border border-border">
-            <Text className="text-lg font-semibold text-foreground mb-2">NativeWind Ready</Text>
-            <Text className="text-sm text-muted leading-relaxed">
-              Use Tailwind CSS classes directly in your React Native components.
-            </Text>
-          </View>
+export default function HomeScreen() {
+  const [attendance, setAttendance] = useState(initialAttendance);
+  const [notice, setNotice] = useState("歡迎使用 PickleSmart");
 
-          {/* Example Button */}
-          <View className="items-center">
-            <TouchableOpacity className="bg-primary px-6 py-3 rounded-full active:opacity-80">
-              <Text className="text-background font-semibold">Get Started</Text>
-            </TouchableOpacity>
+  useEffect(() => {
+    if (!notice) {
+      return;
+    }
+
+    const timeoutId = setTimeout(() => setNotice(""), 2800);
+    return () => clearTimeout(timeoutId);
+  }, [notice]);
+
+  const handleAttendance = () => {
+    const nextAttendance = toggleAttendance(attendance);
+    setAttendance(nextAttendance);
+    setNotice(nextAttendance.isJoined ? "已加入今日活動，期待球場見！" : "已取消今日活動參加。" );
+  };
+
+  const showComingSoon = (feature: string) => {
+    setNotice(`${feature}功能將在下一階段開放。`);
+  };
+
+  return (
+    <ScreenContainer edges={["top", "bottom", "left", "right"]}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <View style={styles.brandRow}>
+          <View style={styles.brandMark}>
+            <MaterialCommunityIcons color="#FFFFFF" name="tennis" size={25} />
           </View>
+          <View>
+            <Text style={styles.brandName}>PickleSmart</Text>
+            <Text style={styles.brandTagline}>社區匹克球智慧分組</Text>
+          </View>
+        </View>
+
+        <View style={styles.sectionHeading}>
+          <Text style={styles.sectionTitle}>今日活動</Text>
+          <View style={styles.todayPill}>
+            <Text style={styles.todayPillText}>今天</Text>
+          </View>
+        </View>
+
+        <View style={styles.activityCard}>
+          <View style={styles.activityHeader}>
+            <View style={styles.calendarIcon}>
+              <MaterialCommunityIcons color="#F4B942" name="calendar-month-outline" size={27} />
+            </View>
+            <View style={styles.activityTitleGroup}>
+              <Text style={styles.activityName}>社區晨間歡樂打</Text>
+              <Text style={styles.activityVenue}>社區多功能球場</Text>
+            </View>
+          </View>
+          <View style={styles.activityDivider} />
+          <View style={styles.activityMetaRow}>
+            <View style={styles.metaItem}>
+              <MaterialCommunityIcons color="#D6E4E0" name="clock-outline" size={20} />
+              <Text style={styles.metaText}>08:00 — 10:00</Text>
+            </View>
+            <View style={styles.metaItem}>
+              <MaterialCommunityIcons color="#D6E4E0" name="account-group-outline" size={20} />
+              <Text style={styles.metaText}>休閒同樂</Text>
+            </View>
+          </View>
+        </View>
+
+        <View style={styles.participantCard}>
+          <View>
+            <Text style={styles.participantLabel}>今日參加人數</Text>
+            <Text style={styles.participantSubLabel}>一起享受球場時光</Text>
+          </View>
+          <View style={styles.participantNumberGroup}>
+            <Text accessibilityLabel={`目前 ${attendance.participantCount} 位球友已參加`} style={styles.participantNumber}>
+              {attendance.participantCount}
+            </Text>
+            <Text style={styles.participantUnit}>位</Text>
+          </View>
+        </View>
+
+        <Pressable
+          accessibilityHint="點選後可加入或取消參加今日活動"
+          accessibilityLabel={attendance.isJoined ? "已加入今日活動，點選可取消" : "我要參加今日活動"}
+          accessibilityRole="button"
+          onPress={handleAttendance}
+          style={({ pressed }) => [
+            styles.primaryButton,
+            attendance.isJoined && styles.primaryButtonJoined,
+            pressed && styles.buttonPressed,
+          ]}
+          testID="attendance-button"
+        >
+          <MaterialCommunityIcons
+            color={attendance.isJoined ? "#0F766E" : "#FFFFFF"}
+            name={attendance.isJoined ? "check-circle" : "account-plus-outline"}
+            size={25}
+          />
+          <Text style={[styles.primaryButtonText, attendance.isJoined && styles.primaryButtonTextJoined]}>
+            {attendance.isJoined ? "已加入今日活動" : "我要參加"}
+          </Text>
+        </Pressable>
+
+        <Text style={styles.sectionTitle}>快速功能</Text>
+        <View style={styles.actionsGroup}>
+          <ActionButton
+            description="查看今日分組功能入口"
+            icon="account-group-outline"
+            onPress={() => showComingSoon("今日分組")}
+            testID="grouping-button"
+            title="今日分組"
+          />
+          <ActionButton
+            description="查看輪轉排程功能入口"
+            icon="sync"
+            onPress={() => showComingSoon("輪轉排程")}
+            testID="rotation-button"
+            title="輪轉排程"
+          />
+          <ActionButton
+            description="查看活動回饋功能入口"
+            icon="message-text-outline"
+            onPress={() => showComingSoon("活動回饋")}
+            testID="feedback-button"
+            title="活動回饋"
+          />
+        </View>
+
+        <View accessibilityLiveRegion="polite" style={[styles.notice, !notice && styles.noticeHidden]}>
+          <MaterialCommunityIcons color="#0F766E" name="information-outline" size={20} />
+          <Text style={styles.noticeText}>{notice}</Text>
         </View>
       </ScrollView>
     </ScreenContainer>
   );
 }
+
+const styles = StyleSheet.create({
+  content: {
+    flexGrow: 1,
+    gap: 18,
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 24,
+  },
+  brandRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 10,
+    marginBottom: 8,
+  },
+  brandMark: {
+    alignItems: "center",
+    backgroundColor: "#0F766E",
+    borderRadius: 14,
+    height: 48,
+    justifyContent: "center",
+    width: 48,
+  },
+  brandName: {
+    color: "#17312D",
+    fontSize: 25,
+    fontWeight: "800",
+    letterSpacing: -0.5,
+    lineHeight: 31,
+  },
+  brandTagline: {
+    color: "#5D716D",
+    fontSize: 14,
+    fontWeight: "500",
+    lineHeight: 20,
+  },
+  sectionHeading: {
+    alignItems: "center",
+    flexDirection: "row",
+    justifyContent: "space-between",
+  },
+  sectionTitle: {
+    color: "#17312D",
+    fontSize: 20,
+    fontWeight: "800",
+    letterSpacing: -0.2,
+    lineHeight: 27,
+  },
+  todayPill: {
+    backgroundColor: "#E3F1EC",
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+  },
+  todayPillText: {
+    color: "#0F766E",
+    fontSize: 14,
+    fontWeight: "700",
+    lineHeight: 19,
+  },
+  activityCard: {
+    backgroundColor: "#155E58",
+    borderRadius: 22,
+    padding: 20,
+    shadowColor: "#17312D",
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.16,
+    shadowRadius: 16,
+  },
+  activityHeader: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 13,
+  },
+  calendarIcon: {
+    alignItems: "center",
+    backgroundColor: "#23746D",
+    borderRadius: 14,
+    height: 51,
+    justifyContent: "center",
+    width: 51,
+  },
+  activityTitleGroup: {
+    flex: 1,
+  },
+  activityName: {
+    color: "#FFFFFF",
+    fontSize: 21,
+    fontWeight: "800",
+    lineHeight: 29,
+  },
+  activityVenue: {
+    color: "#D6E4E0",
+    fontSize: 15,
+    fontWeight: "500",
+    lineHeight: 22,
+  },
+  activityDivider: {
+    backgroundColor: "#398179",
+    height: 1,
+    marginVertical: 18,
+  },
+  activityMetaRow: {
+    flexDirection: "row",
+    gap: 16,
+  },
+  metaItem: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 6,
+  },
+  metaText: {
+    color: "#E9F4F1",
+    fontSize: 14,
+    fontWeight: "600",
+    lineHeight: 20,
+  },
+  participantCard: {
+    alignItems: "center",
+    backgroundColor: "#FFF5D7",
+    borderColor: "#F4DE9C",
+    borderRadius: 20,
+    borderWidth: 1,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    paddingHorizontal: 20,
+    paddingVertical: 18,
+  },
+  participantLabel: {
+    color: "#644812",
+    fontSize: 18,
+    fontWeight: "800",
+    lineHeight: 25,
+  },
+  participantSubLabel: {
+    color: "#856727",
+    fontSize: 14,
+    fontWeight: "500",
+    lineHeight: 20,
+  },
+  participantNumberGroup: {
+    alignItems: "baseline",
+    flexDirection: "row",
+  },
+  participantNumber: {
+    color: "#A15D00",
+    fontSize: 42,
+    fontVariant: ["tabular-nums"],
+    fontWeight: "800",
+    lineHeight: 50,
+  },
+  participantUnit: {
+    color: "#644812",
+    fontSize: 16,
+    fontWeight: "700",
+    lineHeight: 23,
+    marginLeft: 3,
+  },
+  primaryButton: {
+    alignItems: "center",
+    backgroundColor: "#0F766E",
+    borderRadius: 18,
+    flexDirection: "row",
+    gap: 10,
+    justifyContent: "center",
+    minHeight: 62,
+    paddingHorizontal: 20,
+    shadowColor: "#0F766E",
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.2,
+    shadowRadius: 10,
+  },
+  primaryButtonJoined: {
+    backgroundColor: "#E3F1EC",
+    borderColor: "#0F766E",
+    borderWidth: 1.5,
+    shadowOpacity: 0,
+  },
+  primaryButtonText: {
+    color: "#FFFFFF",
+    fontSize: 20,
+    fontWeight: "800",
+    lineHeight: 27,
+  },
+  primaryButtonTextJoined: {
+    color: "#0F766E",
+  },
+  actionsGroup: {
+    backgroundColor: "#FFFFFF",
+    borderColor: "#D7E5E0",
+    borderRadius: 20,
+    borderWidth: 1,
+    overflow: "hidden",
+  },
+  actionButton: {
+    alignItems: "center",
+    borderBottomColor: "#E5EEEA",
+    borderBottomWidth: 1,
+    flexDirection: "row",
+    gap: 13,
+    minHeight: 78,
+    paddingHorizontal: 16,
+  },
+  actionIcon: {
+    alignItems: "center",
+    backgroundColor: "#EAF5F1",
+    borderRadius: 13,
+    height: 46,
+    justifyContent: "center",
+    width: 46,
+  },
+  actionTextGroup: {
+    flex: 1,
+    gap: 1,
+  },
+  actionTitle: {
+    color: "#17312D",
+    fontSize: 18,
+    fontWeight: "800",
+    lineHeight: 25,
+  },
+  actionDescription: {
+    color: "#5D716D",
+    fontSize: 14,
+    fontWeight: "500",
+    lineHeight: 20,
+  },
+  buttonPressed: {
+    opacity: 0.88,
+    transform: [{ scale: 0.98 }],
+  },
+  notice: {
+    alignItems: "center",
+    backgroundColor: "#EAF5F1",
+    borderColor: "#C2DFD6",
+    borderRadius: 14,
+    borderWidth: 1,
+    flexDirection: "row",
+    gap: 8,
+    minHeight: 48,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  noticeHidden: {
+    opacity: 0,
+  },
+  noticeText: {
+    color: "#25554E",
+    flex: 1,
+    fontSize: 14,
+    fontWeight: "600",
+    lineHeight: 20,
+  },
+});
