@@ -23,3 +23,21 @@
 - [x] 驗證 PickleSmart MVP V0.1 的 Expo Go iPhone 連線與啟動方式
 - [x] 產生 iPhone 可掃描的 Expo Go QR Code 與 MVP 使用指南
 - [x] 交付 MVP V0.1 的專案版本、連結與 iOS 安裝方式說明
+- [x] 驗證 iPhone 可直接點擊的 Expo Go 深連結與連線條件
+- [x] 提供 MVP V0.1 的 iPhone 實機開啟步驟，不修改功能
+- [x] 確認 iOS 獨立安裝、EAS Build 與 Apple Developer 的必要條件
+- [x] 驗證今天可用的最快 iPhone 操作方案，不修改 MVP 功能
+- [x] 交付 iPhone 安裝方式、帳號需求與直接開啟連結
+- [x] 驗證目前 MVP 保留功能與 iPhone Expo Go 個人測試流程
+- [x] 核對使用者要求流程中已實作與未實作的項目，不新增功能
+- [x] 整理未來轉為獨立 iOS App 的最少準備步驟
+- [x] 提供可直接開始的 iPhone 測試步驟與 QR Code
+- [x] 診斷 PickleSmart Expo／Metro 8081 監聽與公開端點狀態
+- [x] 修復開發服務並實際驗證公開 iOS Expo manifest 可連線
+- [x] 重新產生已驗證的 Expo Go 連結與 QR Code
+- [x] 依序診斷 Metro、8081 LISTEN、本機 HTTP、公開 URL 與 iOS Expo manifest
+- [x] 找出並修復 8081 停止監聽的原因，不修改 MVP 功能
+- [x] 回報嚴格連線驗證結果，不重新產生 QR Code
+- [x] 實測 8081 本機與公開 entry.bundle 的 HTTP 回應、內容型別與 bundle 內容
+- [x] 修復 Metro bundle 連線或改用 Expo 官方 tunnel，不修改 MVP 功能
+- [x] 以實測 entry.bundle 結果提供 Expo Go 連結，不產生 QR Code
