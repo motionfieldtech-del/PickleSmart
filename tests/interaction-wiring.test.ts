@@ -1,0 +1,41 @@
+import { readFileSync } from "node:fs";
+
+import { describe, expect, it } from "vitest";
+
+const homeSource = readFileSync("app/(tabs)/index.tsx", "utf8");
+const groupingSource = readFileSync("app/grouping.tsx", "utf8");
+const rotationSource = readFileSync("app/rotation.tsx", "utf8");
+
+const mobileScreenSources = [homeSource, groupingSource, rotationSource];
+
+describe("主要操作入口繫結", () => {
+  it("首頁的參加、今日分組與輪轉排程入口皆已連接", () => {
+    expect(homeSource).toContain('testID="attendance-button"');
+    expect(homeSource).toContain('router.push("/grouping" as never)');
+    expect(homeSource).toContain('router.push("/rotation" as never)');
+    expect(homeSource).toContain('testID="feedback-button"');
+  });
+
+  it("今日分組頁具備智慧分組、重新分組與確認分組操作", () => {
+    expect(groupingSource).toContain('testID="smart-grouping-button"');
+    expect(groupingSource).toContain('testID="regroup-button"');
+    expect(groupingSource).toContain('testID="confirm-grouping-button"');
+    expect(groupingSource).toContain("setIsConfirmed(true)");
+  });
+
+  it("輪轉排程頁具備下一輪、完整排程與重新產生操作", () => {
+    expect(rotationSource).toContain('testID="next-round-button"');
+    expect(rotationSource).toContain('testID="toggle-full-schedule-button"');
+    expect(rotationSource).toContain('testID="regenerate-rotation-button"');
+    expect(rotationSource).toContain("setCurrentRoundIndex(nextRoundIndex)");
+  });
+
+  it("三個頁面均保留底部安全區與可捲動內容，主要操作使用大型觸控範圍", () => {
+    expect(mobileScreenSources.every((source) => source.includes('<ScreenContainer edges={["top", "bottom", "left", "right"]}>'))).toBe(true);
+    expect(mobileScreenSources.every((source) => source.includes("<ScrollView"))).toBe(true);
+    expect(homeSource).toContain("minHeight: 62");
+    expect(groupingSource).toContain("minHeight: 60");
+    expect(rotationSource).toContain("minHeight: 62");
+    expect(mobileScreenSources.every((source) => !source.includes('position: "absolute"'))).toBe(true);
+  });
+});
