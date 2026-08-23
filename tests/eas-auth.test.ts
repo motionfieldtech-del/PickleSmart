@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-describe.skip("EAS 部署授權（部署階段暫停）", () => {
+describe("EAS 部署授權", () => {
   it("可透過 Expo 使用者端點驗證部署 token", async () => {
     const token = process.env.EXPO_TOKEN;
     expect(token).toBeTruthy();

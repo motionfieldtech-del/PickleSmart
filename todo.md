@@ -111,6 +111,19 @@
 - [x] iPhone 連線診斷：記錄同一 iOS entry.bundle 再次在實機下載失敗
 - [x] iPhone 連線診斷：檢查目前 Metro、官方 Tunnel、manifest 與完整 bundle
 - [x] iPhone 連線診斷：判定 Tunnel 是否仍適合作為實機驗收路徑與替代阻礙
+- [x] 實機環境診斷：確認 Metro、公開 URL、Tunnel 與 iPhone 網路路徑，不修改 App 原始碼
+- [x] 實機環境診斷：評估 LAN、Expo Tunnel 與安裝版的穩定驗收可行性
+- [ ] 實機環境診斷：回報根因與建議方式，等待使用者確認後才執行環境操作
+- [x] EAS／TestFlight：唯讀檢查 Expo 授權、iOS 簽署與分發前置條件，功能凍結
+- [ ] EAS／TestFlight：建立 iOS Build 並提交至 TestFlight，不修改 App 功能
+- [ ] EAS／TestFlight：回報安裝可用性與實機驗收起點
+- [x] 部署授權：以瀏覽器安全完成 Expo 登入，不在對話傳送 token 或密碼
+- [ ] 部署授權：確認 Apple Developer 與 App Store Connect 的角色與簽署前置條件
+- [ ] 部署授權：先驗證 EAS iOS Build，成功後才處理 TestFlight
+- [x] 部署授權：改用不需複製 token 的 Expo CLI 瀏覽器授權流程
+- [x] 部署設定：依使用者同意在 app.config.ts 加入 EAS projectId，僅供專案連結
+- [x] 部署設定：依使用者同意連結 Expo 專案 ID，不變更 App 功能或資料邏輯
+- [x] 部署設定：在 kobes0513s-teami 團隊建立 slug 為 picklesmart 的 Expo 專案並重新連結
 - [x] 結束比賽診斷：追蹤正式 UI 入口、disabled 條件、活動狀態與 onPress 導航
 - [x] 結束比賽診斷：回報根因與最小修正方案，不改動分組、輪轉或示範教學
 - [x] 結束比賽修正：依核准方案調整啟用條件與兩段確認，僅影響正式輪轉頁
