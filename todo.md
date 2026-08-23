@@ -41,3 +41,10 @@
 - [x] 實測 8081 本機與公開 entry.bundle 的 HTTP 回應、內容型別與 bundle 內容
 - [x] 修復 Metro bundle 連線或改用 Expo 官方 tunnel，不修改 MVP 功能
 - [x] 以實測 entry.bundle 結果提供 Expo Go 連結，不產生 QR Code
+- [x] 逐項診斷 Metro、8081、localhost、Tunnel、manifest 與 entry.bundle
+- [x] 僅在 Tunnel 離線時重啟 Metro 與 Expo Tunnel（本次已在線，未重啟）
+- [x] 回報逐項實測結果並提供新的 Expo Go 連結
+- [x] V0.2 規劃：影片上傳暫停且不納入功能、資料結構或 API 範圍
+- [x] V0.2 規劃：盤點 V0.1 完成能力、缺口與可維持不動的結構
+- [x] V0.2 規劃：定義球員報到、名單確認、分組確認與逐輪執行的優先順序
+- [x] V0.2 規劃：制定實際球場流程的驗收測試項目
