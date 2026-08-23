@@ -14,17 +14,23 @@ describe("主要操作入口繫結", () => {
     expect(homeSource).toContain('router.push("/grouping" as never)');
     expect(homeSource).toContain('router.push("/rotation" as never)');
     expect(homeSource).toContain('testID="feedback-button"');
+    expect(homeSource).toContain("程式開發者：陳品言");
   });
 
   it("今日分組頁具備智慧分組、重新分組與確認分組操作", () => {
+    expect(groupingSource).toContain('testID={`checkin-${player.id}`}');
+    expect(groupingSource).toContain('testID="confirm-roster-button"');
     expect(groupingSource).toContain('testID="smart-grouping-button"');
     expect(groupingSource).toContain('testID="regroup-button"');
     expect(groupingSource).toContain('testID="confirm-grouping-button"');
+    expect(groupingSource).toContain('testID="go-rotation-button"');
     expect(groupingSource).toContain("setIsConfirmed(true)");
   });
 
   it("輪轉排程頁具備下一輪、完整排程與重新產生操作", () => {
     expect(rotationSource).toContain('testID="next-round-button"');
+    expect(rotationSource).toContain('testID="complete-round-button"');
+    expect(rotationSource).toContain('testID="confirm-round-completion-button"');
     expect(rotationSource).toContain('testID="toggle-full-schedule-button"');
     expect(rotationSource).toContain('testID="regenerate-rotation-button"');
     expect(rotationSource).toContain("setCurrentRoundIndex(nextRoundIndex)");

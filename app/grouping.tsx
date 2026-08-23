@@ -1,14 +1,15 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useMemo, useState, type ComponentProps } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { ScreenContainer } from "@/components/screen-container";
+import { useActivitySession } from "@/lib/activity-session";
 import { createSmartGroups, demoPlayers, type GroupingResult, type Player, type SmartGroup } from "@/lib/grouping";
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
 
-function PlayerCard({ player, compact = false }: { player: Player; compact?: boolean }) {
+function PlayerCard({ player, compact = false, status = player.status }: { player: Player; compact?: boolean; status?: "已報到" | "未報到" }) {
   return (
     <View style={[styles.playerCard, compact && styles.playerCardCompact]}>
       <View style={[styles.avatar, player.gender === "女" ? styles.avatarFemale : styles.avatarMale]}>
@@ -26,9 +27,9 @@ function PlayerCard({ player, compact = false }: { player: Player; compact?: boo
           </View>
         </View>
       </View>
-      <View style={styles.checkInTag}>
-        <MaterialCommunityIcons color="#167A5A" name="check-circle" size={17} />
-        <Text style={styles.checkInTagText}>{player.status}</Text>
+      <View style={[styles.checkInTag, status === "未報到" && styles.checkInTagPending]}>
+        <MaterialCommunityIcons color={status === "已報到" ? "#167A5A" : "#856727"} name={status === "已報到" ? "check-circle" : "clock-outline"} size={17} />
+        <Text style={[styles.checkInTagText, status === "未報到" && styles.checkInTagTextPending]}>{status}</Text>
       </View>
     </View>
   );
@@ -69,31 +70,84 @@ function GroupCard({ group }: { group: SmartGroup }) {
 
 export default function GroupingScreen() {
   const router = useRouter();
+  const {
+    checkedInPlayerIds,
+    checkInPlayer,
+    rosterConfirmed,
+    confirmRoster,
+    clearGroupingConfirmation,
+    confirmGrouping,
+    workflowStarted,
+  } = useActivitySession();
   const [revision, setRevision] = useState(0);
   const [result, setResult] = useState<GroupingResult | null>(null);
   const [isConfirmed, setIsConfirmed] = useState(false);
   const [notice, setNotice] = useState("請先確認今日球員名單，再開始智慧分組。");
 
-  const participantText = useMemo(() => `今日共 ${demoPlayers.length} 位球友已報到`, []);
+  const checkedInPlayers = useMemo(() => demoPlayers.filter((player) => checkedInPlayerIds.includes(player.id)), [checkedInPlayerIds]);
+  const isUnderCapacity = checkedInPlayers.length < demoPlayers.length;
 
   const handleSmartGrouping = () => {
+    if (!rosterConfirmed) {
+      setNotice("請先確認今日球員名單，再開始智慧分組。");
+      return;
+    }
+
+    if (checkedInPlayers.length < 2) {
+      setNotice("請至少完成 2 位球員報到後，再進行示範分組。");
+      return;
+    }
+
+    if (checkedInPlayers.length % 2 !== 0) {
+      setNotice(`目前實際 ${checkedInPlayers.length} 人；為維持兩組人數平均，請再報到 1 位球員後分組。`);
+      return;
+    }
+
     setRevision(0);
-    setResult(createSmartGroups(demoPlayers, 0));
+    clearGroupingConfirmation();
+    setResult(createSmartGroups(checkedInPlayers, 0));
     setIsConfirmed(false);
-    setNotice("已依球技、混合組隊與上一輪組別完成示範分組。");
+    setNotice(`已依球技、混合組隊與上一輪組別完成 ${checkedInPlayers.length} 位球員的示範分組。`);
   };
 
   const handleRegroup = () => {
     const nextRevision = revision + 1;
     setRevision(nextRevision);
-    setResult(createSmartGroups(demoPlayers, nextRevision));
+    clearGroupingConfirmation();
+    setResult(createSmartGroups(checkedInPlayers, nextRevision));
     setIsConfirmed(false);
     setNotice("已提供另一個平衡的示範分組方案。");
   };
 
   const handleConfirm = () => {
+    confirmGrouping();
     setIsConfirmed(true);
-    setNotice("今日分組已確認。本階段僅顯示示範資料，不會寫入資料庫。");
+    setNotice("今日分組已確認。請查看第 1 輪的球場安排。");
+  };
+
+  const handleCheckIn = (player: Player) => {
+    checkInPlayer(player.id);
+    setNotice(`${player.name} 已報到；完成後不可重複報到。`);
+  };
+
+  const handleConfirmRoster = () => {
+    confirmRoster();
+    setNotice(
+      isUnderCapacity
+        ? `目前實際 ${checkedInPlayers.length} 人，不足 12 人，仍可進行分組。`
+        : "今日 12 位球員名單已確認，可開始智慧分組。",
+    );
+  };
+
+  const handleBack = () => {
+    if (workflowStarted && !isConfirmed) {
+      Alert.alert("離開今日流程？", "目前的報到或分組進度只保留在此裝置本次操作中。", [
+        { text: "繼續作業", style: "cancel" },
+        { text: "返回首頁", style: "destructive", onPress: () => router.replace("/") },
+      ]);
+      return;
+    }
+    router.replace("/");
   };
 
   return (
@@ -103,7 +157,7 @@ export default function GroupingScreen() {
           <Pressable
             accessibilityLabel="返回首頁"
             accessibilityRole="button"
-            onPress={() => router.replace("/")}
+            onPress={handleBack}
             style={({ pressed }) => [styles.backButton, pressed && styles.buttonPressed]}
             testID="back-home-button"
           >
@@ -126,19 +180,63 @@ export default function GroupingScreen() {
               </View>
               <View style={styles.introTextGroup}>
                 <Text style={styles.introTitle}>今日球員名單</Text>
-                <Text style={styles.introDescription}>{participantText}</Text>
+                <Text style={styles.introDescription}>今日共 {checkedInPlayers.length} 位球友已報到</Text>
               </View>
             </View>
 
             <View style={styles.rosterGroup}>
               {demoPlayers.map((player) => (
-                <PlayerCard key={player.id} player={player} />
+                <View key={player.id} style={styles.checkInRow}>
+                  <PlayerCard player={player} status={checkedInPlayerIds.includes(player.id) ? "已報到" : "未報到"} />
+                  <Pressable
+                    accessibilityLabel={`${player.name}${checkedInPlayerIds.includes(player.id) ? "已報到" : "報到"}`}
+                    accessibilityRole="button"
+                    disabled={rosterConfirmed || checkedInPlayerIds.includes(player.id)}
+                    onPress={() => handleCheckIn(player)}
+                    style={({ pressed }) => [
+                      styles.checkInButton,
+                      checkedInPlayerIds.includes(player.id) && styles.checkInButtonDone,
+                      rosterConfirmed && styles.checkInButtonLocked,
+                      pressed && !checkedInPlayerIds.includes(player.id) && !rosterConfirmed && styles.buttonPressed,
+                    ]}
+                    testID={`checkin-${player.id}`}
+                  >
+                    <MaterialCommunityIcons color={checkedInPlayerIds.includes(player.id) ? "#167A5A" : "#0F766E"} name={checkedInPlayerIds.includes(player.id) ? "check-circle" : "account-check-outline"} size={21} />
+                    <Text style={[styles.checkInButtonText, checkedInPlayerIds.includes(player.id) && styles.checkInButtonTextDone]}>
+                      {checkedInPlayerIds.includes(player.id) ? "已報到" : "報到"}
+                    </Text>
+                  </Pressable>
+                </View>
               ))}
             </View>
 
+            <View style={styles.rosterSummaryCard}>
+              <Text style={styles.rosterSummaryTitle}>今日實際人數：{checkedInPlayers.length} 位</Text>
+              <Text style={styles.rosterSummaryText}>{rosterConfirmed ? "名單已確認，可開始分組。" : "請逐位點選「報到」，再確認今日球員。"}</Text>
+            </View>
+
+            {isUnderCapacity ? (
+              <View style={styles.capacityWarning}>
+                <MaterialCommunityIcons color="#9B6200" name="alert-circle-outline" size={22} />
+                <Text style={styles.capacityWarningText}>目前人數不足 12 人，仍可進行分組。</Text>
+              </View>
+            ) : null}
+
+            <Pressable
+              accessibilityLabel="確認今日球員"
+              accessibilityRole="button"
+              disabled={rosterConfirmed}
+              onPress={handleConfirmRoster}
+              style={({ pressed }) => [styles.rosterConfirmButton, rosterConfirmed && styles.rosterConfirmButtonDone, pressed && !rosterConfirmed && styles.buttonPressed]}
+              testID="confirm-roster-button"
+            >
+              <MaterialCommunityIcons color="#FFFFFF" name={rosterConfirmed ? "check-circle" : "account-multiple-check-outline"} size={24} />
+              <Text style={styles.rosterConfirmButtonText}>{rosterConfirmed ? "今日球員已確認" : "確認今日球員"}</Text>
+            </Pressable>
+
             <View style={styles.ruleCard}>
               <Text style={styles.ruleTitle}>本次智慧分組原則</Text>
-              <Principle icon="account-multiple-check-outline" label="兩組人數平均，每組 6 人" />
+              <Principle icon="account-multiple-check-outline" label="依已確認球員，盡量維持兩組人數平均" />
               <Principle icon="scale-balance" label="球技程度盡量平均" />
               <Principle icon="shuffle-variant" label="減少與上一輪重複同組" />
               <Principle icon="human-male-female" label="支援男女混合安排" />
@@ -148,11 +246,11 @@ export default function GroupingScreen() {
               accessibilityLabel="開始智慧分組"
               accessibilityRole="button"
               onPress={handleSmartGrouping}
-              style={({ pressed }) => [styles.primaryButton, pressed && styles.buttonPressed]}
+              style={({ pressed }) => [styles.primaryButton, !rosterConfirmed && styles.primaryButtonPending, pressed && styles.buttonPressed]}
               testID="smart-grouping-button"
             >
               <MaterialCommunityIcons color="#FFFFFF" name="auto-fix" size={24} />
-              <Text style={styles.primaryButtonText}>智慧分組</Text>
+              <Text style={styles.primaryButtonText}>{rosterConfirmed ? "智慧分組" : "確認名單後智慧分組"}</Text>
             </Pressable>
           </>
         ) : (
@@ -196,14 +294,14 @@ export default function GroupingScreen() {
               </View>
             ) : (
               <Pressable
-                accessibilityLabel="返回首頁"
+                accessibilityLabel="查看第 1 輪"
                 accessibilityRole="button"
-                onPress={() => router.replace("/")}
+                onPress={() => router.replace("/rotation" as never)}
                 style={({ pressed }) => [styles.primaryButton, pressed && styles.buttonPressed]}
-                testID="confirmed-back-home-button"
+                testID="go-rotation-button"
               >
-                <MaterialCommunityIcons color="#FFFFFF" name="home-outline" size={24} />
-                <Text style={styles.primaryButtonText}>返回首頁</Text>
+                <MaterialCommunityIcons color="#FFFFFF" name="arrow-right-circle-outline" size={24} />
+                <Text style={styles.primaryButtonText}>查看第 1 輪</Text>
               </Pressable>
             )}
           </>
@@ -388,11 +486,115 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: 3,
   },
+  checkInTagPending: {
+    backgroundColor: "#FFF7E1",
+    borderRadius: 999,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+  },
   checkInTagText: {
     color: "#167A5A",
     fontSize: 13,
     fontWeight: "800",
     lineHeight: 18,
+  },
+  checkInTagTextPending: {
+    color: "#856727",
+  },
+  checkInRow: {
+    backgroundColor: "#FFFFFF",
+    borderBottomColor: "#E5EEEA",
+    borderBottomWidth: 1,
+    gap: 8,
+    paddingBottom: 10,
+  },
+  checkInButton: {
+    alignItems: "center",
+    alignSelf: "flex-end",
+    backgroundColor: "#E3F1EC",
+    borderColor: "#0F766E",
+    borderRadius: 13,
+    borderWidth: 1,
+    flexDirection: "row",
+    gap: 6,
+    justifyContent: "center",
+    marginRight: 14,
+    minHeight: 48,
+    paddingHorizontal: 14,
+  },
+  checkInButtonDone: {
+    backgroundColor: "#E6F5EA",
+    borderColor: "#A7D8B6",
+  },
+  checkInButtonLocked: {
+    opacity: 0.72,
+  },
+  checkInButtonText: {
+    color: "#0F766E",
+    fontSize: 16,
+    fontWeight: "800",
+    lineHeight: 22,
+  },
+  checkInButtonTextDone: {
+    color: "#167A5A",
+  },
+  rosterSummaryCard: {
+    backgroundColor: "#EAF5F1",
+    borderColor: "#CBE3DA",
+    borderRadius: 17,
+    borderWidth: 1,
+    gap: 3,
+    padding: 15,
+  },
+  rosterSummaryTitle: {
+    color: "#17312D",
+    fontSize: 18,
+    fontWeight: "800",
+    lineHeight: 25,
+  },
+  rosterSummaryText: {
+    color: "#42645E",
+    fontSize: 14,
+    fontWeight: "600",
+    lineHeight: 20,
+  },
+  capacityWarning: {
+    alignItems: "center",
+    backgroundColor: "#FFF7E1",
+    borderColor: "#F0D38A",
+    borderRadius: 15,
+    borderWidth: 1,
+    flexDirection: "row",
+    gap: 8,
+    minHeight: 52,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+  },
+  capacityWarningText: {
+    color: "#785300",
+    flex: 1,
+    fontSize: 15,
+    fontWeight: "800",
+    lineHeight: 22,
+  },
+  rosterConfirmButton: {
+    alignItems: "center",
+    backgroundColor: "#155E58",
+    borderRadius: 18,
+    flexDirection: "row",
+    gap: 10,
+    justifyContent: "center",
+    minHeight: 60,
+    paddingHorizontal: 18,
+  },
+  rosterConfirmButtonDone: {
+    backgroundColor: "#167A5A",
+  },
+  rosterConfirmButtonText: {
+    color: "#FFFFFF",
+    fontSize: 19,
+    fontWeight: "800",
+    lineHeight: 26,
   },
   ruleCard: {
     backgroundColor: "#F0F7F4",
@@ -430,6 +632,9 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     minHeight: 62,
     paddingHorizontal: 18,
+  },
+  primaryButtonPending: {
+    backgroundColor: "#7C9490",
   },
   primaryButtonText: {
     color: "#FFFFFF",

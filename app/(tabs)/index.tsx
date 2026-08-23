@@ -11,6 +11,7 @@ import {
 
 import { ScreenContainer } from "@/components/screen-container";
 import { initialAttendance, toggleAttendance } from "@/lib/attendance";
+import { useActivitySession } from "@/lib/activity-session";
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
 
@@ -46,6 +47,7 @@ function ActionButton({ icon, title, description, onPress, testID }: ActionButto
 
 export default function HomeScreen() {
   const router = useRouter();
+  const { beginCheckIn } = useActivitySession();
   const [attendance, setAttendance] = useState(initialAttendance);
   const [notice, setNotice] = useState("歡迎使用 PickleSmart");
 
@@ -61,7 +63,10 @@ export default function HomeScreen() {
   const handleAttendance = () => {
     const nextAttendance = toggleAttendance(attendance);
     setAttendance(nextAttendance);
-    setNotice(nextAttendance.isJoined ? "已加入今日活動，期待球場見！" : "已取消今日活動參加。" );
+    if (nextAttendance.isJoined) {
+      beginCheckIn();
+    }
+    setNotice(nextAttendance.isJoined ? "已加入今日活動，請前往今日分組開始球員報到。" : "已取消今日活動參加。" );
   };
 
   const showComingSoon = (feature: string) => {
@@ -174,6 +179,11 @@ export default function HomeScreen() {
         <View accessibilityLiveRegion="polite" style={[styles.notice, !notice && styles.noticeHidden]}>
           <MaterialCommunityIcons color="#0F766E" name="information-outline" size={20} />
           <Text style={styles.noticeText}>{notice}</Text>
+        </View>
+
+        <View accessibilityLabel="程式開發者：陳品言" style={styles.developerCredit}>
+          <MaterialCommunityIcons color="#0F766E" name="code-tags" size={21} />
+          <Text style={styles.developerCreditText}>程式開發者：陳品言</Text>
         </View>
       </ScrollView>
     </ScreenContainer>
@@ -431,5 +441,23 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "600",
     lineHeight: 20,
+  },
+  developerCredit: {
+    alignItems: "center",
+    backgroundColor: "#F8FCFA",
+    borderColor: "#9BCFC0",
+    borderRadius: 14,
+    borderWidth: 1,
+    flexDirection: "row",
+    gap: 8,
+    justifyContent: "center",
+    minHeight: 48,
+    paddingHorizontal: 14,
+  },
+  developerCreditText: {
+    color: "#23665D",
+    fontSize: 16,
+    fontWeight: "800",
+    lineHeight: 22,
   },
 });

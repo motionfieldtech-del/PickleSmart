@@ -1,9 +1,10 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useMemo, useState, type ComponentProps } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { ScreenContainer } from "@/components/screen-container";
+import { canEnterNextRound, useActivitySession } from "@/lib/activity-session";
 import { demoPlayers, type Player } from "@/lib/grouping";
 import { demoRotationStrategy, type CourtAssignment, type RotationRound } from "@/lib/rotation";
 
@@ -80,15 +81,25 @@ function RoundSection({ round, emphasis }: { round: RotationRound; emphasis: boo
 
 export default function RotationScreen() {
   const router = useRouter();
+  const {
+    groupingConfirmed,
+    completedRoundNumbers,
+    confirmRoundComplete,
+    clearRoundProgress,
+    workflowStarted,
+  } = useActivitySession();
   const [revision, setRevision] = useState(0);
   const [currentRoundIndex, setCurrentRoundIndex] = useState(0);
   const [showFullSchedule, setShowFullSchedule] = useState(false);
+  const [completionConfirmPending, setCompletionConfirmPending] = useState(false);
   const [notice, setNotice] = useState("目前顯示示範資料；日後可替換為正式輪轉演算法。");
 
   const schedule = useMemo(() => demoRotationStrategy.createSchedule(demoPlayers, revision), [revision]);
   const currentRound = schedule.rounds[currentRoundIndex];
   const displayedRounds = showFullSchedule ? schedule.rounds : [currentRound];
   const isLastRound = currentRoundIndex === schedule.rounds.length - 1;
+  const isCurrentRoundComplete = completedRoundNumbers.includes(currentRound.roundNumber);
+  const canMoveToNextRound = canEnterNextRound(completedRoundNumbers, currentRound.roundNumber, schedule.rounds.length);
 
   const handleNextRound = () => {
     if (isLastRound) {
@@ -96,22 +107,60 @@ export default function RotationScreen() {
       return;
     }
 
+    if (!canMoveToNextRound) {
+      setNotice(`請先由主持人確認完成第 ${currentRound.roundNumber} 輪，再進入下一輪。`);
+      return;
+    }
+
     const nextRoundIndex = currentRoundIndex + 1;
     setCurrentRoundIndex(nextRoundIndex);
     setShowFullSchedule(false);
+    setCompletionConfirmPending(false);
     setNotice(`已切換至第 ${nextRoundIndex + 1} 輪，請依各球場安排上場。`);
+  };
+
+  const handleBeginRoundCompletion = () => {
+    if (!groupingConfirmed) {
+      setNotice("請先在今日分組確認分組結果，再由主持人完成本輪。 ");
+      return;
+    }
+    setCompletionConfirmPending(true);
+    setNotice(`請由主持人確認：第 ${currentRound.roundNumber} 輪的 3 面球場都已結束。`);
+  };
+
+  const handleConfirmRoundCompletion = () => {
+    confirmRoundComplete(currentRound.roundNumber);
+    setCompletionConfirmPending(false);
+    setNotice(
+      isLastRound
+        ? "第 4 輪已由主持人確認完成，今日示範輪轉結束。"
+        : `第 ${currentRound.roundNumber} 輪已確認完成，現在可進入第 ${currentRound.roundNumber + 1} 輪。`,
+    );
   };
 
   const handleRegenerate = () => {
     setRevision((current) => current + 1);
     setCurrentRoundIndex(0);
     setShowFullSchedule(false);
+    setCompletionConfirmPending(false);
+    clearRoundProgress();
     setNotice("已重新產生另一個示範輪轉方案，並回到第 1 輪。 ");
   };
 
   const handleToggleFullSchedule = () => {
     setShowFullSchedule((current) => !current);
     setNotice(showFullSchedule ? `已切換為第 ${currentRoundIndex + 1} 輪的檢視。` : "已顯示第 1 至第 4 輪完整排程。");
+  };
+
+  const handleBack = () => {
+    if (workflowStarted && (currentRoundIndex > 0 || completedRoundNumbers.length > 0 || completionConfirmPending)) {
+      Alert.alert("離開輪轉流程？", "本機的本輪完成狀態只會保留到本次操作結束。", [
+        { text: "繼續作業", style: "cancel" },
+        { text: "返回首頁", style: "destructive", onPress: () => router.replace("/") },
+      ]);
+      return;
+    }
+    router.replace("/");
   };
 
   return (
@@ -121,7 +170,7 @@ export default function RotationScreen() {
           <Pressable
             accessibilityLabel="返回首頁"
             accessibilityRole="button"
-            onPress={() => router.replace("/")}
+            onPress={handleBack}
             style={({ pressed }) => [styles.backButton, pressed && styles.buttonPressed]}
             testID="rotation-back-home-button"
           >
@@ -147,6 +196,13 @@ export default function RotationScreen() {
             示範策略：每輪全員上場，盡量減少重複同場並讓球員輪換不同球場。
           </Text>
         </View>
+
+        {!groupingConfirmed ? (
+          <View style={styles.workflowWarning}>
+            <MaterialCommunityIcons color="#9B6200" name="alert-circle-outline" size={22} />
+            <Text style={styles.workflowWarningText}>請先在「今日分組」確認分組結果，再由主持人完成本輪。</Text>
+          </View>
+        ) : null}
 
         {displayedRounds.map((round) => (
           <RoundSection emphasis={round.roundNumber === currentRound.roundNumber} key={round.roundNumber} round={round} />
@@ -176,15 +232,61 @@ export default function RotationScreen() {
         </Pressable>
 
         <Pressable
+          accessibilityLabel={isCurrentRoundComplete ? `第 ${currentRound.roundNumber} 輪已完成` : "完成本輪"}
+          accessibilityRole="button"
+          disabled={isCurrentRoundComplete}
+          onPress={handleBeginRoundCompletion}
+          style={({ pressed }) => [styles.completeRoundButton, isCurrentRoundComplete && styles.completeRoundButtonDone, pressed && !isCurrentRoundComplete && styles.buttonPressed]}
+          testID="complete-round-button"
+        >
+          <MaterialCommunityIcons color={isCurrentRoundComplete ? "#167A5A" : "#785300"} name={isCurrentRoundComplete ? "check-circle" : "clipboard-check-outline"} size={23} />
+          <Text style={[styles.completeRoundButtonText, isCurrentRoundComplete && styles.completeRoundButtonTextDone]}>
+            {isCurrentRoundComplete ? `第 ${currentRound.roundNumber} 輪已完成` : "完成本輪"}
+          </Text>
+        </Pressable>
+
+        {completionConfirmPending ? (
+          <View style={styles.hostConfirmCard}>
+            <View style={styles.hostConfirmHeader}>
+              <MaterialCommunityIcons color="#0F766E" name="account-check-outline" size={25} />
+              <Text style={styles.hostConfirmTitle}>主持人確認</Text>
+            </View>
+            <Text style={styles.hostConfirmText}>請確認第 {currentRound.roundNumber} 輪的 3 面球場都已完成，再進入下一輪。</Text>
+            <View style={styles.hostConfirmActions}>
+              <Pressable
+                accessibilityLabel="取消完成本輪"
+                accessibilityRole="button"
+                onPress={() => {
+                  setCompletionConfirmPending(false);
+                  setNotice("已取消完成本輪確認，您可繼續本輪作業。 ");
+                }}
+                style={({ pressed }) => [styles.hostCancelButton, pressed && styles.buttonPressed]}
+                testID="cancel-round-completion-button"
+              >
+                <Text style={styles.hostCancelButtonText}>取消</Text>
+              </Pressable>
+              <Pressable
+                accessibilityLabel="主持人確認完成本輪"
+                accessibilityRole="button"
+                onPress={handleConfirmRoundCompletion}
+                style={({ pressed }) => [styles.hostConfirmButton, pressed && styles.buttonPressed]}
+                testID="confirm-round-completion-button"
+              >
+                <Text style={styles.hostConfirmButtonText}>確認完成本輪</Text>
+              </Pressable>
+            </View>
+          </View>
+        ) : null}
+
+        <Pressable
           accessibilityLabel="下一輪"
           accessibilityRole="button"
-          disabled={isLastRound}
           onPress={handleNextRound}
-          style={({ pressed }) => [styles.nextRoundButton, isLastRound && styles.nextRoundButtonDisabled, pressed && !isLastRound && styles.buttonPressed]}
+          style={({ pressed }) => [styles.nextRoundButton, (isLastRound || !canMoveToNextRound) && styles.nextRoundButtonDisabled, pressed && !isLastRound && canMoveToNextRound && styles.buttonPressed]}
           testID="next-round-button"
         >
-          <Text style={styles.nextRoundButtonText}>{isLastRound ? "已是最後一輪" : "下一輪"}</Text>
-          <MaterialCommunityIcons color="#FFFFFF" name={isLastRound ? "check-circle-outline" : "arrow-right"} size={24} />
+          <Text style={styles.nextRoundButtonText}>{isLastRound ? "已是最後一輪" : canMoveToNextRound ? "進入下一輪" : "請先完成本輪"}</Text>
+          <MaterialCommunityIcons color="#FFFFFF" name={isLastRound ? "check-circle-outline" : canMoveToNextRound ? "arrow-right" : "lock-outline"} size={24} />
         </Pressable>
 
         <Pressable
@@ -289,6 +391,23 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 14,
     fontWeight: "600",
+    lineHeight: 21,
+  },
+  workflowWarning: {
+    alignItems: "flex-start",
+    backgroundColor: "#FFF7E1",
+    borderColor: "#F0D38A",
+    borderRadius: 16,
+    borderWidth: 1,
+    flexDirection: "row",
+    gap: 8,
+    padding: 13,
+  },
+  workflowWarningText: {
+    color: "#785300",
+    flex: 1,
+    fontSize: 14,
+    fontWeight: "700",
     lineHeight: 21,
   },
   roundSection: {
@@ -494,6 +613,91 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: "800",
     lineHeight: 27,
+  },
+  completeRoundButton: {
+    alignItems: "center",
+    backgroundColor: "#FFF7E1",
+    borderColor: "#E6C979",
+    borderRadius: 18,
+    borderWidth: 1,
+    flexDirection: "row",
+    gap: 8,
+    justifyContent: "center",
+    minHeight: 60,
+    paddingHorizontal: 16,
+  },
+  completeRoundButtonDone: {
+    backgroundColor: "#E6F5EA",
+    borderColor: "#A7D8B6",
+  },
+  completeRoundButtonText: {
+    color: "#785300",
+    fontSize: 18,
+    fontWeight: "800",
+    lineHeight: 25,
+  },
+  completeRoundButtonTextDone: {
+    color: "#167A5A",
+  },
+  hostConfirmCard: {
+    backgroundColor: "#EAF5F1",
+    borderColor: "#BBDCD0",
+    borderRadius: 18,
+    borderWidth: 1,
+    gap: 11,
+    padding: 16,
+  },
+  hostConfirmHeader: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 8,
+  },
+  hostConfirmTitle: {
+    color: "#17312D",
+    fontSize: 19,
+    fontWeight: "800",
+    lineHeight: 26,
+  },
+  hostConfirmText: {
+    color: "#315D55",
+    fontSize: 15,
+    fontWeight: "600",
+    lineHeight: 22,
+  },
+  hostConfirmActions: {
+    flexDirection: "row",
+    gap: 10,
+  },
+  hostCancelButton: {
+    alignItems: "center",
+    backgroundColor: "#FFFFFF",
+    borderColor: "#0F766E",
+    borderRadius: 14,
+    borderWidth: 1,
+    flex: 1,
+    justifyContent: "center",
+    minHeight: 54,
+  },
+  hostCancelButtonText: {
+    color: "#0F766E",
+    fontSize: 17,
+    fontWeight: "800",
+    lineHeight: 24,
+  },
+  hostConfirmButton: {
+    alignItems: "center",
+    backgroundColor: "#0F766E",
+    borderRadius: 14,
+    flex: 2,
+    justifyContent: "center",
+    minHeight: 54,
+    paddingHorizontal: 10,
+  },
+  hostConfirmButtonText: {
+    color: "#FFFFFF",
+    fontSize: 16,
+    fontWeight: "800",
+    lineHeight: 22,
   },
   regenerateButton: {
     alignItems: "center",
