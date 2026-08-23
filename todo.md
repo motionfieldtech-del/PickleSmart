@@ -66,3 +66,4 @@
 - [ ] 回報 iPhone 部署驗證通過／未通過與具體問題
 - [x] 部署 Blocker：Expo／EAS 授權未完成，TestFlight 暫停且不再要求 Token
 - [x] 整理 V0.2 MVP 完成項目、未完成項目與下一階段工作
+- [x] 驗證並提供最新 PickleSmart MVP 開啟網址
