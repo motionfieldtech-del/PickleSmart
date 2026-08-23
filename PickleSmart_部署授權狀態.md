@@ -29,3 +29,9 @@ Expo Dashboard 的 Access Tokens 頁為：
 團隊下原有 Project ID 的遠端 slug 為 `app`，不符合 PickleSmart 的固定 slug，因此維持不使用。依使用者明確同意，已在 `kobes0513s-teami` 建立新的 Expo 專案 `@kobes0513s-teami/picklesmart`，其 Project ID 為 `012ca2bb-fcb1-46b4-a40e-382c32c25bb7`。動態 `app.config.ts` 已僅加入必要的 `owner` 與此新的 `extra.eas.projectId`；EAS `project:info` 已回傳完全相符的專案名稱與 ID。
 
 建置前已在 `EXPO_TOKEN` 未設定的情況下完成 `pnpm check`，並完成非權杖測試集：37 項通過、1 項既有認證測試跳過。暫不將 token 端點測試視為失敗，因部署已改由已驗證的 EAS CLI 瀏覽器 OAuth session 處理。
+
+## 2026-08-24：首次 iOS Build 的 Apple 簽署阻礙
+
+已依使用者授權嘗試建立 `production` iOS EAS Build。EAS 已成功辨識專案、初始化遠端 iOS build number 為 `1`，但未建立遠端 iOS 簽署憑證，且非互動模式無法進一步設定憑證，因此未建立任何成功的 Build。
+
+Expo 團隊的「Android & iOS credentials」頁面目前顯示沒有 Apple Distribution Certificate、App Store Connect API Key 或 Apple Team。另已開啟 App Store Connect，頁面尚未登入。下一步需由使用者在已開啟的 Apple 頁面完成 Apple ID 登入與必要的雙重驗證；若尚未加入 Apple Developer Program，則必須先由帳號擁有者完成加入後才能設定簽署與 TestFlight。
