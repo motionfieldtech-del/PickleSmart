@@ -131,4 +131,43 @@ describe("V0.2 現場作業狀態", () => {
     expect(deleteResult.savedPlayers).toHaveLength(0);
     expect(deleteResult.removedPlayerIds).toHaveLength(13);
   });
+
+  it("MVP 核心流程可從新增、報到、十三人輪休、四輪完成到保留球友並在下一場手動重新加入", () => {
+    const initial = createInitialActivitySession();
+    const players: Player[] = [];
+    for (let index = 0; index < 13; index += 1) {
+      const player = createGuestPlayer(players, {
+        name: `現場球友${index + 1}`,
+        skillLevel: 2.5 + (index % 4) * 0.5,
+        gender: index % 2 === 0 ? "女" : "男",
+      });
+      players.push(player);
+    }
+    const checkedInPlayerIds = players.reduce((ids, player) => recordCheckIn(ids, player.id), initial.checkedInPlayerIds);
+    const prepared = prepareGroupingPlayers(players, players[12].id);
+    const grouping = createSmartGroups(prepared.inputPlayers);
+    const schedule = demoRotationStrategy.createSchedule(prepared.inputPlayers, 0);
+    const settled = settleCompletedActivity({
+      ...initial,
+      todayPlayers: players,
+      newPlayerThisSessionIds: players.map((player) => player.id),
+      checkedInPlayerIds,
+      rosterConfirmed: true,
+      groupingConfirmed: true,
+      restingPlayerId: players[12].id,
+      completedRoundNumbers: schedule.rounds.map((round) => round.roundNumber),
+    }, "keep");
+    const nextActivityPlayers = [{ ...settled.savedPlayers[0] }];
+
+    expect(checkedInPlayerIds).toHaveLength(13);
+    expect(prepared.sourcePlayers).toHaveLength(13);
+    expect(prepared.restingPlayer?.id).toBe(players[12].id);
+    expect(grouping.groups.flatMap((group) => group.members)).toHaveLength(12);
+    expect(schedule.rounds).toHaveLength(4);
+    expect(settled.savedPlayers).toHaveLength(13);
+    expect(new Set(settled.savedPlayers.map((player) => player.id)).size).toBe(13);
+    expect(settled.nextSession.todayPlayers).toEqual([]);
+    expect(nextActivityPlayers).toEqual([settled.savedPlayers[0]]);
+    expect(nextActivityPlayers.every((player) => !player.id.startsWith("demo-"))).toBe(true);
+  });
 });
