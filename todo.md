@@ -60,3 +60,9 @@
 - [x] 驗證未滿 12 人時的報到、提示與示範分組流程
 - [ ] 驗證 iPhone Expo Go 所需的 manifest 與 entry.bundle 連線
 - [x] 回報 V0.2 實機驗證結果、發現問題與修正內容
+- [x] 診斷 Expo Tunnel／HTTPS／iOS bundle 載入穩定性，不修改核心功能（完整公開 bundle 下載未通過）
+- [ ] 評估 EAS／TestFlight 測試版所需帳號、簽署與專案設定
+- [ ] 驗證 10 人與 12 人完整現場流程的部署測試條件
+- [ ] 回報 iPhone 部署驗證通過／未通過與具體問題
+- [x] 部署 Blocker：Expo／EAS 授權未完成，TestFlight 暫停且不再要求 Token
+- [x] 整理 V0.2 MVP 完成項目、未完成項目與下一階段工作

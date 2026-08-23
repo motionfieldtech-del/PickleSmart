@@ -20,6 +20,14 @@ PickleSmart MVP V0.1 目前最快可實際使用的方式是 Expo Go 公開深�
 
 目前專案尚未建立 `eas.json`，且工作階段未偵測到可用的 Expo／EAS 外部整合登入設定。因此此刻無法直接建立或交付 TestFlight、ad hoc `.ipa` 或 EAS 安裝連結；建立這些版本前，需先完成帳號連結與必要簽署設定。
 
+## V0.2 穩定實機部署判定
+
+近期 Expo Tunnel 測試顯示，iOS manifest 可取得，但完整 JavaScript bundle 經公開 tunnel 的下載持續超時，因此不應把 Expo Go tunnel 視為 V0.2 的穩定 iPhone 使用方案。較適合的路徑是以 **EAS production build → App Store Connect → TestFlight 內部測試** 建立獨立測試版；此流程不等於提交公開 App Store 審查。
+
+Expo 官方文件指出，`eas.json` 位於專案根目錄，通常包含 `development`、`preview` 與 `production` build profiles。TestFlight 對應的 production iOS build 需要 Apple Developer 登入、iOS distribution credentials、provisioning profile，以及透過 `eas submit --platform ios` 上傳至 App Store Connect。完成後可在 App Store Connect 的 Internal Testing 建立測試群組，從 TestFlight 安裝。[4] [5]
+
+本專案目前未設定 `eas.json`、未安裝 EAS CLI，也未偵測到 Expo／EAS 登入連線；因此下一個必要前置不是修改 App 功能，而是由帳號擁有人提供可用的 Expo／EAS 與 Apple Developer／App Store Connect 存取權。帳號協議、付款、簽署與上傳均須取得帳號擁有人的明確確認後才可執行。
+
 ## References
 
 [1] [Apple Developer — Choosing a Membership](https://developer.apple.com/support/compare-memberships/)
@@ -27,3 +35,7 @@ PickleSmart MVP V0.1 目前最快可實際使用的方式是 Expo Go 公開深�
 [2] [Apple Developer — TestFlight](https://developer.apple.com/testflight/)
 
 [3] [Expo Documentation — Internal distribution](https://docs.expo.dev/build/internal-distribution/)
+
+[4] [Expo Documentation — Create a production build for iOS](https://docs.expo.dev/tutorial/eas/ios-production-build/)
+
+[5] [Expo Documentation — Configure EAS Build with eas.json](https://docs.expo.dev/build/eas-json/)
