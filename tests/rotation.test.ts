@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { demoPlayers } from "../lib/grouping";
+import { demoPlayers } from "../lib/demo-session";
 import { demoRotationStrategy } from "../lib/rotation";
 
 describe("示範輪轉排程", () => {

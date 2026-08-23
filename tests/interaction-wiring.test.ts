@@ -14,6 +14,8 @@ describe("主要操作入口繫結", () => {
     expect(homeSource).toContain("beginCheckIn()");
     expect(homeSource).toContain('router.push("/grouping" as never)');
     expect(homeSource).toContain('router.push("/rotation" as never)');
+    expect(homeSource).toContain('testID="demo-tutorial-button"');
+    expect(homeSource).toContain('router.push("/demo" as never)');
     expect(homeSource).toContain('testID="feedback-button"');
     expect(homeSource).toContain("程式開發者：陳品言");
   });

@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useState, type PropsWithChildren } from "react";
 
-import { demoPlayers, type Player } from "./grouping";
+import type { Player } from "./grouping";
 
 export type NewPlayerDetails = Pick<Player, "name" | "skillLevel" | "gender">;
 
@@ -11,16 +11,19 @@ export type ActivitySessionState = {
   groupingConfirmed: boolean;
   completedRoundNumbers: number[];
   workflowStarted: boolean;
+  restingPlayerId: string | null;
 };
 
-export function createInitialActivitySession(): ActivitySessionState {
+/** 正式活動只由使用者新增的真實球友建立；絕不載入示範 NPC。 */
+export function createInitialActivitySession(initialPlayers: Player[] = []): ActivitySessionState {
   return {
-    todayPlayers: demoPlayers.map((player) => ({ ...player })),
+    todayPlayers: initialPlayers.map((player) => ({ ...player })),
     checkedInPlayerIds: [],
     rosterConfirmed: false,
     groupingConfirmed: false,
     completedRoundNumbers: [],
     workflowStarted: false,
+    restingPlayerId: null,
   };
 }
 
@@ -55,6 +58,7 @@ type ActivitySessionContextValue = ActivitySessionState & {
   confirmRoster: () => void;
   clearGroupingConfirmation: () => void;
   confirmGrouping: () => void;
+  selectRestingPlayer: (playerId: string) => void;
   confirmRoundComplete: (roundNumber: number) => void;
   clearRoundProgress: () => void;
   resetWorkflow: () => void;
@@ -110,6 +114,10 @@ export function ActivitySessionProvider({ children }: PropsWithChildren) {
     setSession((current) => ({ ...current, groupingConfirmed: true, workflowStarted: true }));
   }, []);
 
+  const selectRestingPlayer = useCallback((playerId: string) => {
+    setSession((current) => ({ ...current, restingPlayerId: playerId, workflowStarted: true }));
+  }, []);
+
   const confirmRoundComplete = useCallback((roundNumber: number) => {
     setSession((current) => ({
       ...current,
@@ -135,11 +143,12 @@ export function ActivitySessionProvider({ children }: PropsWithChildren) {
       confirmRoster,
       clearGroupingConfirmation,
       confirmGrouping,
+      selectRestingPlayer,
       confirmRoundComplete,
       clearRoundProgress,
       resetWorkflow,
     }),
-    [addGuestPlayer, beginCheckIn, checkInPlayer, clearGroupingConfirmation, clearRoundProgress, confirmGrouping, confirmRoster, confirmRoundComplete, resetWorkflow, session],
+    [addGuestPlayer, beginCheckIn, checkInPlayer, clearGroupingConfirmation, clearRoundProgress, confirmGrouping, confirmRoster, confirmRoundComplete, resetWorkflow, selectRestingPlayer, session],
   );
 
   return <ActivitySessionContext.Provider value={value}>{children}</ActivitySessionContext.Provider>;

@@ -5,7 +5,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-nati
 
 import { ScreenContainer } from "@/components/screen-container";
 import { canEnterNextRound, useActivitySession } from "@/lib/activity-session";
-import { demoPlayers, type Player } from "@/lib/grouping";
+import type { Player } from "@/lib/grouping";
 import { demoRotationStrategy, type CourtAssignment, type RotationRound } from "@/lib/rotation";
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
@@ -86,22 +86,33 @@ export default function RotationScreen() {
     completedRoundNumbers,
     confirmRoundComplete,
     clearRoundProgress,
+    checkedInPlayerIds,
+    restingPlayerId,
+    todayPlayers,
     workflowStarted,
   } = useActivitySession();
   const [revision, setRevision] = useState(0);
   const [currentRoundIndex, setCurrentRoundIndex] = useState(0);
   const [showFullSchedule, setShowFullSchedule] = useState(false);
   const [completionConfirmPending, setCompletionConfirmPending] = useState(false);
-  const [notice, setNotice] = useState("目前顯示示範資料；日後可替換為正式輪轉演算法。");
+  const [notice, setNotice] = useState("輪轉排程會使用今日正式活動中本輪上場的球友。");
 
-  const schedule = useMemo(() => demoRotationStrategy.createSchedule(demoPlayers, revision), [revision]);
-  const currentRound = schedule.rounds[currentRoundIndex];
-  const displayedRounds = showFullSchedule ? schedule.rounds : [currentRound];
-  const isLastRound = currentRoundIndex === schedule.rounds.length - 1;
-  const isCurrentRoundComplete = completedRoundNumbers.includes(currentRound.roundNumber);
-  const canMoveToNextRound = canEnterNextRound(completedRoundNumbers, currentRound.roundNumber, schedule.rounds.length);
+  const checkedInPlayers = useMemo(() => todayPlayers.filter((player) => checkedInPlayerIds.includes(player.id)), [checkedInPlayerIds, todayPlayers]);
+  const activePlayers = useMemo(() => checkedInPlayers.filter((player) => player.id !== restingPlayerId), [checkedInPlayers, restingPlayerId]);
+  const isRotationReady = activePlayers.length === 12;
+  const schedule = useMemo(() => isRotationReady ? demoRotationStrategy.createSchedule(activePlayers, revision) : null, [activePlayers, isRotationReady, revision]);
+  const currentRound = schedule?.rounds[currentRoundIndex] ?? null;
+  const displayedRounds = schedule ? (showFullSchedule ? schedule.rounds : currentRound ? [currentRound] : []) : [];
+  const isLastRound = schedule ? currentRoundIndex === schedule.rounds.length - 1 : true;
+  const isCurrentRoundComplete = currentRound ? completedRoundNumbers.includes(currentRound.roundNumber) : false;
+  const canMoveToNextRound = currentRound && schedule ? canEnterNextRound(completedRoundNumbers, currentRound.roundNumber, schedule.rounds.length) : false;
 
   const handleNextRound = () => {
+    if (!currentRound || !schedule) {
+      setNotice("請先完成名單確認與分組，並確保本輪上場人數為 12 位。");
+      return;
+    }
+
     if (isLastRound) {
       setNotice("目前已是第 4 輪。您可查看完整排程或重新產生輪轉。 ");
       return;
@@ -120,6 +131,11 @@ export default function RotationScreen() {
   };
 
   const handleBeginRoundCompletion = () => {
+    if (!currentRound || !schedule) {
+      setNotice("尚未形成可輪轉的 12 位本輪上場名單。");
+      return;
+    }
+
     if (!groupingConfirmed) {
       setNotice("請先在今日分組確認分組結果，再由主持人完成本輪。 ");
       return;
@@ -129,6 +145,10 @@ export default function RotationScreen() {
   };
 
   const handleConfirmRoundCompletion = () => {
+    if (!currentRound || !schedule) {
+      return;
+    }
+
     confirmRoundComplete(currentRound.roundNumber);
     setCompletionConfirmPending(false);
     setNotice(
@@ -178,14 +198,14 @@ export default function RotationScreen() {
           </Pressable>
           <View style={styles.titleGroup}>
             <Text style={styles.pageTitle}>今日輪轉排程</Text>
-            <Text style={styles.pageSubtitle}>社區晨間歡樂打 · 示範資料</Text>
+            <Text style={styles.pageSubtitle}>社區晨間歡樂打 · 正式活動</Text>
           </View>
         </View>
 
         <View style={styles.summaryCard}>
-          <SummaryItem icon="account-group-outline" label="球員" value="12 位" />
+          <SummaryItem icon="account-group-outline" label="總參加" value={`${todayPlayers.length} 位`} />
           <View style={styles.summaryDivider} />
-          <SummaryItem icon="tennis" label="球場" value="3 面" />
+          <SummaryItem icon="tennis" label="本輪上場" value={`${activePlayers.length} 位`} />
           <View style={styles.summaryDivider} />
           <SummaryItem icon="sync" label="輪次" value="4 輪" />
         </View>
@@ -193,7 +213,7 @@ export default function RotationScreen() {
         <View style={styles.strategyNote}>
           <MaterialCommunityIcons color="#0F766E" name="information-outline" size={22} />
           <Text style={styles.strategyNoteText}>
-            示範策略：每輪全員上場，盡量減少重複同場並讓球員輪換不同球場。
+            既有輪轉策略需要本輪剛好 12 位上場球友；13 位總參加時，先選 1 位輪休，再安排 12 位上場。
           </Text>
         </View>
 
@@ -204,8 +224,15 @@ export default function RotationScreen() {
           </View>
         ) : null}
 
+        {!isRotationReady ? (
+          <View style={styles.workflowWarning} testID="rotation-roster-warning">
+            <MaterialCommunityIcons color="#9B6200" name="alert-circle-outline" size={22} />
+            <Text style={styles.workflowWarningText}>目前總參加 {todayPlayers.length} 位、已報到 {checkedInPlayers.length} 位、本輪上場 {activePlayers.length} 位。請確認輪休與報到，使本輪上場人數為 12 位。</Text>
+          </View>
+        ) : null}
+
         {displayedRounds.map((round) => (
-          <RoundSection emphasis={round.roundNumber === currentRound.roundNumber} key={round.roundNumber} round={round} />
+          <RoundSection emphasis={round.roundNumber === currentRound?.roundNumber} key={round.roundNumber} round={round} />
         ))}
 
         <View style={styles.metricCard}>
@@ -215,7 +242,7 @@ export default function RotationScreen() {
           <View style={styles.metricTextGroup}>
             <Text style={styles.metricTitle}>示範排程摘要</Text>
             <Text style={styles.metricDescription}>
-              重複同場搭配 {schedule.repeatPartnerCount} 次；每位球員至少輪換 {schedule.minimumCourtVariety} 面球場。
+              {schedule ? `重複同場搭配 ${schedule.repeatPartnerCount} 次；每位球員至少輪換 ${schedule.minimumCourtVariety} 面球場。` : "完成 12 位本輪上場名單後，將顯示四輪輪轉摘要。"}
             </Text>
           </View>
         </View>
@@ -232,7 +259,7 @@ export default function RotationScreen() {
         </Pressable>
 
         <Pressable
-          accessibilityLabel={isCurrentRoundComplete ? `第 ${currentRound.roundNumber} 輪已完成` : "完成本輪"}
+          accessibilityLabel={currentRound ? (isCurrentRoundComplete ? `第 ${currentRound.roundNumber} 輪已完成` : "完成本輪") : "尚未可完成本輪"}
           accessibilityRole="button"
           disabled={isCurrentRoundComplete}
           onPress={handleBeginRoundCompletion}
@@ -241,7 +268,7 @@ export default function RotationScreen() {
         >
           <MaterialCommunityIcons color={isCurrentRoundComplete ? "#167A5A" : "#785300"} name={isCurrentRoundComplete ? "check-circle" : "clipboard-check-outline"} size={23} />
           <Text style={[styles.completeRoundButtonText, isCurrentRoundComplete && styles.completeRoundButtonTextDone]}>
-            {isCurrentRoundComplete ? `第 ${currentRound.roundNumber} 輪已完成` : "完成本輪"}
+            {currentRound ? (isCurrentRoundComplete ? `第 ${currentRound.roundNumber} 輪已完成` : "完成本輪") : "等待 12 位上場名單"}
           </Text>
         </Pressable>
 
@@ -251,7 +278,7 @@ export default function RotationScreen() {
               <MaterialCommunityIcons color="#0F766E" name="account-check-outline" size={25} />
               <Text style={styles.hostConfirmTitle}>主持人確認</Text>
             </View>
-            <Text style={styles.hostConfirmText}>請確認第 {currentRound.roundNumber} 輪的 3 面球場都已完成，再進入下一輪。</Text>
+            <Text style={styles.hostConfirmText}>請確認第 {currentRound?.roundNumber ?? "目前"} 輪的 3 面球場都已完成，再進入下一輪。</Text>
             <View style={styles.hostConfirmActions}>
               <Pressable
                 accessibilityLabel="取消完成本輪"

@@ -79,15 +79,17 @@ export default function GroupingScreen() {
     confirmRoster,
     clearGroupingConfirmation,
     confirmGrouping,
+    restingPlayerId,
+    selectRestingPlayer,
     workflowStarted,
   } = useActivitySession();
   const [revision, setRevision] = useState(0);
   const [result, setResult] = useState<GroupingResult | null>(null);
   const [isConfirmed, setIsConfirmed] = useState(false);
-  const [restingPlayer, setRestingPlayer] = useState<Player | null>(null);
   const [notice, setNotice] = useState("請先確認今日球員名單，再開始智慧分組。");
 
   const checkedInPlayers = useMemo(() => todayPlayers.filter((player) => checkedInPlayerIds.includes(player.id)), [checkedInPlayerIds, todayPlayers]);
+  const restingPlayer = useMemo(() => checkedInPlayers.find((player) => player.id === restingPlayerId) ?? null, [checkedInPlayers, restingPlayerId]);
   const isUnderCapacity = checkedInPlayers.length < 12;
   const isOddPlayerCount = checkedInPlayers.length % 2 !== 0;
 
@@ -175,7 +177,7 @@ export default function GroupingScreen() {
             <Text style={styles.pageSubtitle}>社區晨間歡樂打</Text>
           </View>
           <View style={styles.demoBadge}>
-            <Text style={styles.demoBadgeText}>示範</Text>
+            <Text style={styles.demoBadgeText}>正式</Text>
           </View>
         </View>
 
@@ -186,8 +188,8 @@ export default function GroupingScreen() {
                 <MaterialCommunityIcons color="#FFFFFF" name="account-group-outline" size={29} />
               </View>
               <View style={styles.introTextGroup}>
-                <Text style={styles.introTitle}>今日球員名單</Text>
-                <Text style={styles.introDescription}>今日共 {checkedInPlayers.length} 位球友已報到</Text>
+                <Text style={styles.introTitle}>今日活動正式名單</Text>
+                <Text style={styles.introDescription}>總參加 {todayPlayers.length} 位；已報到 {checkedInPlayers.length} 位</Text>
               </View>
             </View>
 
@@ -218,7 +220,8 @@ export default function GroupingScreen() {
             </View>
 
             <View style={styles.rosterSummaryCard}>
-              <Text style={styles.rosterSummaryTitle}>今日實際人數：{checkedInPlayers.length} 位</Text>
+              <Text style={styles.rosterSummaryTitle}>總參加人數：{todayPlayers.length} 位</Text>
+              <Text style={styles.rosterSummaryText}>本輪已報到：{checkedInPlayers.length} 位</Text>
               <Text style={styles.rosterSummaryText}>{rosterConfirmed ? "名單已確認，可開始分組。" : "請逐位點選「報到」，再確認今日球員。"}</Text>
             </View>
 
@@ -232,7 +235,7 @@ export default function GroupingScreen() {
                       accessibilityLabel={`選擇 ${player.name} 本輪輪休`}
                       accessibilityRole="button"
                       key={player.id}
-                      onPress={() => setRestingPlayer(player)}
+                      onPress={() => selectRestingPlayer(player.id)}
                       style={[styles.restChoiceButton, restingPlayer?.id === player.id && styles.restChoiceButtonSelected]}
                       testID={`rest-${player.id}`}
                     >
@@ -290,7 +293,7 @@ export default function GroupingScreen() {
               <View style={styles.resultBannerTextGroup}>
                 <Text style={styles.resultBannerTitle}>{isConfirmed ? "今日分組已確認" : "智慧分組結果"}</Text>
                 <Text style={styles.resultBannerDescription}>
-                  {isConfirmed ? "此結果為本機示範，不會儲存至雲端。" : `已盡量降低連續同組：${result.repeatCount} 位保留上一輪組別`}
+                  {isConfirmed ? "此結果為本機正式活動作業，不會儲存至雲端。" : `已盡量降低連續同組：${result.repeatCount} 位保留上一輪組別`}
                 </Text>
               </View>
             </View>

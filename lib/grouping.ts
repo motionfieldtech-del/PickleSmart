@@ -23,21 +23,6 @@ export type GroupingResult = {
   repeatCount: number;
 };
 
-export const demoPlayers: Player[] = [
-  { id: "p01", name: "王美玲", skillLevel: 3.5, gender: "女", status: "已報到", previousGroup: "A" },
-  { id: "p02", name: "陳志宏", skillLevel: 3.0, gender: "男", status: "已報到", previousGroup: "B" },
-  { id: "p03", name: "林怡君", skillLevel: 3.0, gender: "女", status: "已報到", previousGroup: "A" },
-  { id: "p04", name: "張國強", skillLevel: 3.5, gender: "男", status: "已報到", previousGroup: "B" },
-  { id: "p05", name: "李秀蘭", skillLevel: 2.5, gender: "女", status: "已報到", previousGroup: "B" },
-  { id: "p06", name: "吳建德", skillLevel: 4.0, gender: "男", status: "已報到", previousGroup: "A" },
-  { id: "p07", name: "黃雅雯", skillLevel: 3.5, gender: "女", status: "已報到", previousGroup: "B" },
-  { id: "p08", name: "劉明哲", skillLevel: 3.0, gender: "男", status: "已報到", previousGroup: "A" },
-  { id: "p09", name: "蔡淑芬", skillLevel: 2.5, gender: "女", status: "已報到", previousGroup: "A" },
-  { id: "p10", name: "郭文豪", skillLevel: 4.0, gender: "男", status: "已報到", previousGroup: "B" },
-  { id: "p11", name: "鄭佩珊", skillLevel: 3.0, gender: "女", status: "已報到", previousGroup: "B" },
-  { id: "p12", name: "趙家豪", skillLevel: 3.5, gender: "男", status: "已報到", previousGroup: "A" },
-];
-
 type Candidate = {
   groupA: Player[];
   groupB: Player[];

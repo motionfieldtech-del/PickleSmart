@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { createSmartGroups, demoPlayers } from "../lib/grouping";
+import { demoPlayers } from "../lib/demo-session";
+import { createSmartGroups } from "../lib/grouping";
 
 describe("智慧分組", () => {
   it("將示範球員平均分為兩組，且球技平均值相同", () => {

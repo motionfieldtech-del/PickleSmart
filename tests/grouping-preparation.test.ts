@@ -1,11 +1,18 @@
 import { describe, expect, it } from "vitest";
 
 import { createGuestPlayer } from "../lib/activity-session";
-import { createSmartGroups, demoPlayers, type Player } from "../lib/grouping";
+import { createSmartGroups, type Player } from "../lib/grouping";
 import { prepareGroupingPlayers } from "../lib/grouping-preparation";
 
 function buildRosterWithNewPlayer(totalPlayers: number): { players: Player[]; newPlayer: Player } {
-  const existingPlayers = demoPlayers.slice(0, totalPlayers - 1);
+  const existingPlayers: Player[] = Array.from({ length: totalPlayers - 1 }, (_, index): Player => ({
+    id: `real-${index + 1}`,
+    name: `真實球友${index + 1}`,
+    skillLevel: [2.5, 3, 3.5, 4][index % 4],
+    gender: index % 2 === 0 ? "女" : "男",
+    status: "已報到" as const,
+    previousGroup: index % 2 === 0 ? "A" : "B",
+  }));
   const newPlayer = createGuestPlayer(existingPlayers, {
     name: `新球友${totalPlayers}`,
     skillLevel: 3,

@@ -239,6 +239,13 @@ export default function HomeScreen() {
             title="輪轉排程"
           />
           <ActionButton
+            description="使用示範玩家體驗完整分組與輪轉流程"
+            icon="book-open-page-variant-outline"
+            onPress={() => router.push("/demo" as never)}
+            testID="demo-tutorial-button"
+            title="示範教學"
+          />
+          <ActionButton
             description="查看活動回饋功能入口"
             icon="message-text-outline"
             onPress={() => showComingSoon("活動回饋")}
