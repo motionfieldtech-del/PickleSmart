@@ -1,12 +1,12 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useMemo, useState, type ComponentProps } from "react";
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { ScreenContainer } from "@/components/screen-container";
 import { canEnterNextRound, useActivitySession } from "@/lib/activity-session";
 import type { Player } from "@/lib/grouping";
-import { demoRotationStrategy, type CourtAssignment, type RotationRound } from "@/lib/rotation";
+import { createSmartRotationSchedule, type CourtAssignment, type RotationRound } from "@/lib/rotation";
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
 
@@ -63,6 +63,12 @@ function RoundSection({ round, emphasis }: { round: RotationRound; emphasis: boo
             <MaterialCommunityIcons color="#52706A" name="clock-outline" size={18} />
             <Text style={styles.roundTime}>{round.timeLabel}</Text>
           </View>
+          {round.restingPlayers?.length ? (
+            <View style={styles.roundRestRow}>
+              <MaterialCommunityIcons color="#9B6200" name="account-clock-outline" size={18} />
+              <Text style={styles.roundRestText}>本輪輪休：{round.restingPlayers.map((player) => player.name).join("、")}</Text>
+            </View>
+          ) : null}
         </View>
         {emphasis ? (
           <View style={styles.currentBadge}>
@@ -97,14 +103,20 @@ export default function RotationScreen() {
   const [currentRoundIndex, setCurrentRoundIndex] = useState(0);
   const [showFullSchedule, setShowFullSchedule] = useState(false);
   const [completionConfirmPending, setCompletionConfirmPending] = useState(false);
-  const [endMatchStep, setEndMatchStep] = useState<"choices" | "delete-confirm" | null>(null);
+  const [endMatchStep, setEndMatchStep] = useState<"begin-confirm" | "choices" | "delete-confirm" | null>(null);
   const [notice, setNotice] = useState("輪轉排程會使用今日正式活動中本輪上場的球友。");
 
   const checkedInPlayers = useMemo(() => todayPlayers.filter((player) => checkedInPlayerIds.includes(player.id)), [checkedInPlayerIds, todayPlayers]);
-  const activePlayers = useMemo(() => checkedInPlayers.filter((player) => player.id !== restingPlayerId), [checkedInPlayers, restingPlayerId]);
-  const isRotationReady = activePlayers.length === 12;
-  const schedule = useMemo(() => isRotationReady ? demoRotationStrategy.createSchedule(activePlayers, revision) : null, [activePlayers, isRotationReady, revision]);
+  const isRotationReady = checkedInPlayers.length >= 8 && checkedInPlayers.length <= 13;
+  const schedule = useMemo(() => {
+    if (!isRotationReady) {
+      return null;
+    }
+    const selectedFirstRestingPlayerId = checkedInPlayers.length % 2 !== 0 ? restingPlayerId ?? undefined : undefined;
+    return createSmartRotationSchedule(checkedInPlayers, revision, selectedFirstRestingPlayerId);
+  }, [checkedInPlayers, isRotationReady, restingPlayerId, revision]);
   const currentRound = schedule?.rounds[currentRoundIndex] ?? null;
+  const currentActiveCount = currentRound ? currentRound.courts.flatMap((court) => court.players).length : 0;
   const displayedRounds = schedule ? (showFullSchedule ? schedule.rounds : currentRound ? [currentRound] : []) : [];
   const isLastRound = schedule ? currentRoundIndex === schedule.rounds.length - 1 : true;
   const isCurrentRoundComplete = currentRound ? completedRoundNumbers.includes(currentRound.roundNumber) : false;
@@ -114,7 +126,7 @@ export default function RotationScreen() {
 
   const handleNextRound = () => {
     if (!currentRound || !schedule) {
-      setNotice("請先完成名單確認與分組，並確保本輪上場人數為 12 位。");
+      setNotice("請先完成名單確認與分組，並確保已報到人數至少為 8 位。");
       return;
     }
 
@@ -132,12 +144,15 @@ export default function RotationScreen() {
     setCurrentRoundIndex(nextRoundIndex);
     setShowFullSchedule(false);
     setCompletionConfirmPending(false);
-    setNotice(`已切換至第 ${nextRoundIndex + 1} 輪，請依各球場安排上場。`);
+    const nextRestingPlayers = schedule.rounds[nextRoundIndex]?.restingPlayers ?? [];
+    setNotice(nextRestingPlayers.length > 0
+      ? `已切換至第 ${nextRoundIndex + 1} 輪；本輪輪休：${nextRestingPlayers.map((player) => player.name).join("、")}。上一輪輪休者已重新加入上場名單。`
+      : `已切換至第 ${nextRoundIndex + 1} 輪，請依各球場安排上場。`);
   };
 
   const handleBeginRoundCompletion = () => {
     if (!currentRound || !schedule) {
-      setNotice("尚未形成可輪轉的 12 位本輪上場名單。");
+      setNotice("尚未形成可輪轉的 8 位以上正式上場名單。");
       return;
     }
 
@@ -146,7 +161,7 @@ export default function RotationScreen() {
       return;
     }
     setCompletionConfirmPending(true);
-    setNotice(`請由主持人確認：第 ${currentRound.roundNumber} 輪的 3 面球場都已結束。`);
+    setNotice(`請由主持人確認：第 ${currentRound.roundNumber} 輪的 ${currentRound.courts.length} 面球場都已結束。`);
   };
 
   const handleConfirmRoundCompletion = () => {
@@ -188,6 +203,10 @@ export default function RotationScreen() {
       setNotice("請先在今日分組確認分組結果，才能結束正式活動。");
       return;
     }
+    if (Platform.OS === "web") {
+      setEndMatchStep("begin-confirm");
+      return;
+    }
     Alert.alert("結束今天的比賽？", "結束後，今日活動將結束，您可以選擇是否保留本場新增球友。", [
       { text: "取消", style: "cancel" },
       { text: "結束比賽", style: "destructive", onPress: () => setEndMatchStep("choices") },
@@ -227,7 +246,7 @@ export default function RotationScreen() {
         <View style={styles.summaryCard}>
           <SummaryItem icon="account-group-outline" label="總參加" value={`${todayPlayers.length} 位`} />
           <View style={styles.summaryDivider} />
-          <SummaryItem icon="tennis" label="本輪上場" value={`${activePlayers.length} 位`} />
+          <SummaryItem icon="tennis" label="本輪上場" value={`${currentActiveCount} 位`} />
           <View style={styles.summaryDivider} />
           <SummaryItem icon="sync" label="輪次" value="4 輪" />
         </View>
@@ -235,7 +254,7 @@ export default function RotationScreen() {
         <View style={styles.strategyNote}>
           <MaterialCommunityIcons color="#0F766E" name="information-outline" size={22} />
           <Text style={styles.strategyNoteText}>
-            既有輪轉策略需要本輪剛好 12 位上場球友；13 位總參加時，先選 1 位輪休，再安排 12 位上場。
+            8 位以上即可啟動智慧輪轉；依實際人數安排 2 或 3 面球場與輪休，上一輪輪休者會在下一輪重新加入。
           </Text>
         </View>
 
@@ -249,7 +268,7 @@ export default function RotationScreen() {
         {!isRotationReady ? (
           <View style={styles.workflowWarning} testID="rotation-roster-warning">
             <MaterialCommunityIcons color="#9B6200" name="alert-circle-outline" size={22} />
-            <Text style={styles.workflowWarningText}>目前總參加 {todayPlayers.length} 位、已報到 {checkedInPlayers.length} 位、本輪上場 {activePlayers.length} 位。請確認輪休與報到，使本輪上場人數為 12 位。</Text>
+            <Text style={styles.workflowWarningText}>目前總參加 {todayPlayers.length} 位、已報到 {checkedInPlayers.length} 位。智慧輪轉需要 8 至 13 位已報到球友。</Text>
           </View>
         ) : null}
 
@@ -264,7 +283,7 @@ export default function RotationScreen() {
           <View style={styles.metricTextGroup}>
             <Text style={styles.metricTitle}>示範排程摘要</Text>
             <Text style={styles.metricDescription}>
-              {schedule ? `重複同場搭配 ${schedule.repeatPartnerCount} 次；每位球員至少輪換 ${schedule.minimumCourtVariety} 面球場。` : "完成 12 位本輪上場名單後，將顯示四輪輪轉摘要。"}
+              {schedule ? `重複同場搭配 ${schedule.repeatPartnerCount} 次；每位球員至少輪換 ${schedule.minimumCourtVariety} 面球場。` : "完成 8 位以上正式報到名單後，將顯示四輪智慧輪轉摘要。"}
             </Text>
           </View>
         </View>
@@ -290,7 +309,7 @@ export default function RotationScreen() {
         >
           <MaterialCommunityIcons color={isCurrentRoundComplete ? "#167A5A" : "#785300"} name={isCurrentRoundComplete ? "check-circle" : "clipboard-check-outline"} size={23} />
           <Text style={[styles.completeRoundButtonText, isCurrentRoundComplete && styles.completeRoundButtonTextDone]}>
-            {currentRound ? (isCurrentRoundComplete ? `第 ${currentRound.roundNumber} 輪已完成` : "完成本輪") : "等待 12 位上場名單"}
+            {currentRound ? (isCurrentRoundComplete ? `第 ${currentRound.roundNumber} 輪已完成` : "完成本輪") : "等待智慧輪轉名單"}
           </Text>
         </Pressable>
 
@@ -300,7 +319,7 @@ export default function RotationScreen() {
               <MaterialCommunityIcons color="#0F766E" name="account-check-outline" size={25} />
               <Text style={styles.hostConfirmTitle}>主持人確認</Text>
             </View>
-            <Text style={styles.hostConfirmText}>請確認第 {currentRound?.roundNumber ?? "目前"} 輪的 3 面球場都已完成，再進入下一輪。</Text>
+            <Text style={styles.hostConfirmText}>請確認第 {currentRound?.roundNumber ?? "目前"} 輪的 {currentRound?.courts.length ?? 0} 面球場都已完成，再進入下一輪。</Text>
             <View style={styles.hostConfirmActions}>
               <Pressable
                 accessibilityLabel="取消完成本輪"
@@ -360,6 +379,24 @@ export default function RotationScreen() {
           <MaterialCommunityIcons color="#FFFFFF" name="flag-checkered" size={23} />
           <Text style={styles.endMatchButtonText}>{canEndMatch ? "結束比賽" : "完成分組後可結束比賽"}</Text>
         </Pressable>
+
+        {endMatchStep === "begin-confirm" ? (
+          <View style={styles.endMatchCard} testID="web-end-match-begin-confirmation">
+            <View style={styles.endMatchHeader}>
+              <MaterialCommunityIcons color="#9B6200" name="flag-checkered" size={27} />
+              <Text style={styles.endMatchTitle}>結束今天的比賽？</Text>
+            </View>
+            <Text style={styles.endMatchDescription}>結束後，今日活動將結束，您可以選擇是否保留本場新增球友。</Text>
+            <View style={styles.hostConfirmActions}>
+              <Pressable accessibilityLabel="取消結束比賽確認" accessibilityRole="button" onPress={() => setEndMatchStep(null)} style={({ pressed }) => [styles.hostCancelButton, pressed && styles.buttonPressed]} testID="web-cancel-end-match-button">
+                <Text style={styles.hostCancelButtonText}>取消</Text>
+              </Pressable>
+              <Pressable accessibilityLabel="確認結束比賽" accessibilityRole="button" onPress={() => setEndMatchStep("choices")} style={({ pressed }) => [styles.hostConfirmButton, pressed && styles.buttonPressed]} testID="web-confirm-end-match-button">
+                <Text style={styles.hostConfirmButtonText}>結束比賽</Text>
+              </Pressable>
+            </View>
+          </View>
+        ) : null}
 
         {endMatchStep === "choices" ? (
           <View style={styles.endMatchCard} testID="end-match-confirmation">
@@ -540,6 +577,18 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: "700",
     lineHeight: 21,
+  },
+  roundRestRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 5,
+    marginTop: 4,
+  },
+  roundRestText: {
+    color: "#785300",
+    fontSize: 14,
+    fontWeight: "800",
+    lineHeight: 20,
   },
   currentBadge: {
     backgroundColor: "#0F766E",

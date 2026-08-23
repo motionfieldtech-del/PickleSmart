@@ -58,8 +58,14 @@ describe("主要操作入口繫結", () => {
     expect(rotationSource).toContain('Alert.alert("結束今天的比賽？"');
     expect(rotationSource).toContain('{ text: "取消", style: "cancel" }');
     expect(rotationSource).toContain('{ text: "結束比賽", style: "destructive", onPress: () => setEndMatchStep("choices") }');
+    expect(rotationSource).toContain('Platform.OS === "web"');
+    expect(rotationSource).toContain('testID="web-end-match-begin-confirmation"');
+    expect(rotationSource).toContain('testID="web-confirm-end-match-button"');
     expect(rotationSource).toContain("setCurrentRoundIndex(nextRoundIndex)");
     expect(rotationSource).toContain("canEnterNextRound(completedRoundNumbers");
+    expect(rotationSource).toContain("createSmartRotationSchedule(checkedInPlayers, revision");
+    expect(rotationSource).toContain("本輪輪休：{round.restingPlayers.map((player) => player.name).join");
+    expect(rotationSource).toContain("上一輪輪休者已重新加入上場名單。");
   });
 
   it("活動結束摘要與球友資料畫面連接至正式活動資料，不會讀取示範 NPC", () => {

@@ -4,7 +4,7 @@ import { canEnterNextRound, createGuestPlayer, createInitialActivitySession, get
 import { createDemoPlayers } from "../lib/demo-session";
 import { createSmartGroups, type Player } from "../lib/grouping";
 import { prepareGroupingPlayers } from "../lib/grouping-preparation";
-import { demoRotationStrategy } from "../lib/rotation";
+import { createThirteenPlayerRotationSchedule, demoRotationStrategy } from "../lib/rotation";
 
 function existingPlayer(): Player {
   return { id: "saved-1", name: "既有球友", skillLevel: 3, gender: "男", status: "已報到", previousGroup: "A" };
@@ -109,7 +109,7 @@ describe("V0.2 現場作業狀態", () => {
     }
     const prepared = prepareGroupingPlayers(players, players[12].id);
     const grouping = createSmartGroups(prepared.inputPlayers);
-    const schedule = demoRotationStrategy.createSchedule(prepared.inputPlayers, 0);
+    const schedule = createThirteenPlayerRotationSchedule(players, players[12].id, 0);
     const session = {
       ...initial,
       todayPlayers: players,
@@ -132,6 +132,60 @@ describe("V0.2 現場作業狀態", () => {
     expect(deleteResult.removedPlayerIds).toHaveLength(13);
   });
 
+  it("10 人正式活動可新增、報到、分為兩組各 5 人並在完成分組後結束比賽", () => {
+    const initial = createInitialActivitySession();
+    const players: Player[] = [];
+    for (let index = 0; index < 10; index += 1) {
+      players.push(createGuestPlayer(players, {
+        name: `十人球友${index + 1}`,
+        skillLevel: 2.5 + (index % 4) * 0.5,
+        gender: index % 2 === 0 ? "女" : "男",
+      }));
+    }
+    const checkedInPlayerIds = players.reduce((ids, player) => recordCheckIn(ids, player.id), initial.checkedInPlayerIds);
+    const grouping = createSmartGroups(players);
+    const settled = settleCompletedActivity({
+      ...initial,
+      todayPlayers: players,
+      newPlayerThisSessionIds: players.map((player) => player.id),
+      checkedInPlayerIds,
+      rosterConfirmed: true,
+      groupingConfirmed: true,
+    }, "keep");
+
+    expect(checkedInPlayerIds).toHaveLength(10);
+    expect(grouping.groups).toHaveLength(2);
+    expect(grouping.groups.every((group) => group.members.length === 5)).toBe(true);
+    expect(settled.summary).toEqual({ participantCount: 10, completedRoundCount: 0, groupingCompleted: true, status: "已完成" });
+    expect(settled.savedPlayers).toHaveLength(10);
+    expect(settled.nextSession.todayPlayers).toEqual([]);
+  });
+
+  it("12 位真實球友可分為兩組各 6 人，並完成每輪 3 場、每場 4 人的四輪輪轉", () => {
+    const players: Player[] = [];
+    for (let index = 0; index < 12; index += 1) {
+      players.push(createGuestPlayer(players, {
+        name: `十二人球友${index + 1}`,
+        skillLevel: 2.5 + (index % 4) * 0.5,
+        gender: index % 2 === 0 ? "女" : "男",
+      }));
+    }
+    const grouping = createSmartGroups(players);
+    const schedule = demoRotationStrategy.createSchedule(players, 0);
+
+    expect(grouping.groups).toHaveLength(2);
+    expect(grouping.groups.every((group) => group.members.length === 6)).toBe(true);
+    expect(schedule.rounds).toHaveLength(4);
+    schedule.rounds.forEach((round) => {
+      expect(round.courts).toHaveLength(3);
+      expect(round.courts.every((court) => court.players.length === 4)).toBe(true);
+      expect(new Set(round.courts.flatMap((court) => court.players.map((player) => player.id))).size).toBe(12);
+    });
+    expect(canEnterNextRound([], 1)).toBe(false);
+    expect(canEnterNextRound([1], 1)).toBe(true);
+    expect(canEnterNextRound([1, 2, 3, 4], 4)).toBe(false);
+  });
+
   it("MVP 核心流程可從新增、報到、十三人輪休、四輪完成到保留球友並在下一場手動重新加入", () => {
     const initial = createInitialActivitySession();
     const players: Player[] = [];
@@ -146,7 +200,7 @@ describe("V0.2 現場作業狀態", () => {
     const checkedInPlayerIds = players.reduce((ids, player) => recordCheckIn(ids, player.id), initial.checkedInPlayerIds);
     const prepared = prepareGroupingPlayers(players, players[12].id);
     const grouping = createSmartGroups(prepared.inputPlayers);
-    const schedule = demoRotationStrategy.createSchedule(prepared.inputPlayers, 0);
+    const schedule = createThirteenPlayerRotationSchedule(players, players[12].id, 0);
     const settled = settleCompletedActivity({
       ...initial,
       todayPlayers: players,
