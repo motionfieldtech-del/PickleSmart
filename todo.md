@@ -108,6 +108,9 @@
 - [x] iPhone 實機驗收：記錄 Expo Go 無法下載 iOS entry.bundle，暫停功能驗收
 - [x] iPhone 連線修復：實測 Metro、Tunnel、iOS manifest 與完整 entry.bundle
 - [x] iPhone 連線修復：使用者確認 Tunnel 恢復後可再次進入首頁
+- [x] iPhone 連線診斷：記錄同一 iOS entry.bundle 再次在實機下載失敗
+- [x] iPhone 連線診斷：檢查目前 Metro、官方 Tunnel、manifest 與完整 bundle
+- [x] iPhone 連線診斷：判定 Tunnel 是否仍適合作為實機驗收路徑與替代阻礙
 - [x] 結束比賽診斷：追蹤正式 UI 入口、disabled 條件、活動狀態與 onPress 導航
 - [x] 結束比賽診斷：回報根因與最小修正方案，不改動分組、輪轉或示範教學
 - [x] 結束比賽修正：依核准方案調整啟用條件與兩段確認，僅影響正式輪轉頁
