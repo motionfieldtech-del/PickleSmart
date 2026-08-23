@@ -1,36 +1,103 @@
-import { createContext, useCallback, useContext, useMemo, useState, type PropsWithChildren } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type PropsWithChildren } from "react";
 
 import type { Player } from "./grouping";
 
 export type NewPlayerDetails = Pick<Player, "name" | "skillLevel" | "gender">;
+export type ActivityEndChoice = "keep" | "delete-new";
+const ACTIVITY_SESSION_STORAGE_KEY = "picklesmart.activity-session.v1";
+
+export type CompletedActivitySummary = {
+  participantCount: number;
+  completedRoundCount: number;
+  groupingCompleted: boolean;
+  status: "已完成";
+};
 
 export type ActivitySessionState = {
+  /** 本機球友資料庫；只保存正式真實球友，絕不含示範 NPC。 */
+  savedPlayers: Player[];
+  /** 本次正式活動參加者；首頁、正式分組與輪轉唯一讀取此清單。 */
   todayPlayers: Player[];
+  /** 本次由「我要參加」建立的真實球友 ID；刪除操作只會使用此清單。 */
+  newPlayerThisSessionIds: string[];
   checkedInPlayerIds: string[];
   rosterConfirmed: boolean;
   groupingConfirmed: boolean;
   completedRoundNumbers: number[];
   workflowStarted: boolean;
   restingPlayerId: string | null;
+  completedActivitySummary: CompletedActivitySummary | null;
 };
 
-/** 正式活動只由使用者新增的真實球友建立；絕不載入示範 NPC。 */
-export function createInitialActivitySession(initialPlayers: Player[] = []): ActivitySessionState {
+/** 正式活動只由真實球友建立；不會載入任何示範 NPC。 */
+export function createInitialActivitySession(initialPlayers: Player[] = [], savedPlayers: Player[] = []): ActivitySessionState {
   return {
+    savedPlayers: savedPlayers.map((player) => ({ ...player })),
     todayPlayers: initialPlayers.map((player) => ({ ...player })),
+    newPlayerThisSessionIds: [],
     checkedInPlayerIds: [],
     rosterConfirmed: false,
     groupingConfirmed: false,
     completedRoundNumbers: [],
     workflowStarted: false,
     restingPlayerId: null,
+    completedActivitySummary: null,
   };
 }
 
 export const initialActivitySession: ActivitySessionState = createInitialActivitySession();
 
+function isOfficialPlayer(value: unknown): value is Player {
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+  const player = value as Partial<Player>;
+  return typeof player.id === "string"
+    && !player.id.startsWith("demo-")
+    && typeof player.name === "string"
+    && typeof player.skillLevel === "number"
+    && (player.gender === "男" || player.gender === "女")
+    && player.status === "已報到"
+    && typeof player.previousGroup === "string";
+}
+
+/** 僅還原正式真實玩家資料；即使儲存內容被污染，也會捨棄示範 NPC。 */
+export function restoreActivitySession(value: unknown): ActivitySessionState {
+  if (!value || typeof value !== "object") {
+    return createInitialActivitySession();
+  }
+  const stored = value as Partial<ActivitySessionState>;
+  const savedPlayers = Array.isArray(stored.savedPlayers) ? stored.savedPlayers.filter(isOfficialPlayer) : [];
+  const todayPlayers = Array.isArray(stored.todayPlayers) ? stored.todayPlayers.filter(isOfficialPlayer) : [];
+  const validTodayPlayerIds = new Set(todayPlayers.map((player) => player.id));
+  const checkedInPlayerIds = Array.isArray(stored.checkedInPlayerIds) ? stored.checkedInPlayerIds.filter((id): id is string => typeof id === "string" && validTodayPlayerIds.has(id)) : [];
+  const newPlayerThisSessionIds = Array.isArray(stored.newPlayerThisSessionIds) ? stored.newPlayerThisSessionIds.filter((id): id is string => typeof id === "string" && validTodayPlayerIds.has(id)) : [];
+  const completedRoundNumbers = Array.isArray(stored.completedRoundNumbers) ? stored.completedRoundNumbers.filter((round): round is number => typeof round === "number" && round >= 1 && round <= 4) : [];
+  const completedActivitySummary = stored.completedActivitySummary && typeof stored.completedActivitySummary === "object"
+    ? stored.completedActivitySummary as CompletedActivitySummary
+    : null;
+
+  return {
+    ...createInitialActivitySession(todayPlayers, savedPlayers),
+    checkedInPlayerIds,
+    newPlayerThisSessionIds,
+    rosterConfirmed: stored.rosterConfirmed === true,
+    groupingConfirmed: stored.groupingConfirmed === true,
+    completedRoundNumbers,
+    workflowStarted: stored.workflowStarted === true,
+    restingPlayerId: typeof stored.restingPlayerId === "string" && validTodayPlayerIds.has(stored.restingPlayerId) ? stored.restingPlayerId : null,
+    completedActivitySummary,
+  };
+}
+
 export function createGuestPlayer(existingPlayers: Player[], details: NewPlayerDetails): Player {
-  const sequence = existingPlayers.filter((player) => player.id.startsWith("guest-")).length + 1;
+  const usedGuestIds = new Set(existingPlayers.filter((player) => player.id.startsWith("guest-")).map((player) => player.id));
+  let sequence = 1;
+  while (usedGuestIds.has(`guest-${sequence}`)) {
+    sequence += 1;
+  }
+
   return {
     id: `guest-${sequence}`,
     name: details.name.trim(),
@@ -41,7 +108,7 @@ export function createGuestPlayer(existingPlayers: Player[], details: NewPlayerD
   };
 }
 
-/** 只記錄一次報到，不改變既有 Player 示範資料結構。 */
+/** 只記錄一次報到，不改變既有 Player 資料結構。 */
 export function recordCheckIn(checkedInPlayerIds: string[], playerId: string) {
   return checkedInPlayerIds.includes(playerId) ? checkedInPlayerIds : [...checkedInPlayerIds, playerId];
 }
@@ -51,9 +118,44 @@ export function canEnterNextRound(completedRoundNumbers: number[], currentRoundN
   return currentRoundNumber < totalRounds && completedRoundNumbers.includes(currentRoundNumber);
 }
 
+export function getNewPlayersThisSession(session: ActivitySessionState) {
+  const newPlayerIds = new Set(session.newPlayerThisSessionIds);
+  return session.todayPlayers.filter((player) => newPlayerIds.has(player.id));
+}
+
+function mergeSavedPlayers(existingPlayers: Player[], playersToKeep: Player[]) {
+  const existingIds = new Set(existingPlayers.map((player) => player.id));
+  return [...existingPlayers, ...playersToKeep.filter((player) => !existingIds.has(player.id))];
+}
+
+/**
+ * 結束正式活動的純資料轉換：今日活動清空；只有本次新增球友可被保留或刪除。
+ * savedPlayers 與示範 NPC 沒有任何交集，示範資料永遠不在此函式輸入中。
+ */
+export function settleCompletedActivity(session: ActivitySessionState, choice: ActivityEndChoice) {
+  const newPlayers = getNewPlayersThisSession(session);
+  const savedPlayers = choice === "keep" ? mergeSavedPlayers(session.savedPlayers, newPlayers) : session.savedPlayers;
+  const summary: CompletedActivitySummary = {
+    participantCount: session.todayPlayers.length,
+    completedRoundCount: session.completedRoundNumbers.length,
+    groupingCompleted: session.groupingConfirmed,
+    status: "已完成",
+  };
+  const nextSession = createInitialActivitySession([], savedPlayers);
+
+  return {
+    nextSession: { ...nextSession, completedActivitySummary: summary },
+    savedPlayers,
+    summary,
+    removedPlayerIds: choice === "delete-new" ? newPlayers.map((player) => player.id) : [],
+  };
+}
+
 type ActivitySessionContextValue = ActivitySessionState & {
+  newPlayersThisSession: Player[];
   beginCheckIn: () => void;
   addGuestPlayer: (details: NewPlayerDetails) => boolean;
+  addSavedPlayerToActivity: (playerId: string) => boolean;
   checkInPlayer: (playerId: string) => void;
   confirmRoster: () => void;
   clearGroupingConfirmation: () => void;
@@ -61,6 +163,8 @@ type ActivitySessionContextValue = ActivitySessionState & {
   selectRestingPlayer: (playerId: string) => void;
   confirmRoundComplete: (roundNumber: number) => void;
   clearRoundProgress: () => void;
+  completeActivity: (choice: ActivityEndChoice) => void;
+  clearCompletedActivitySummary: () => void;
   resetWorkflow: () => void;
 };
 
@@ -68,9 +172,40 @@ const ActivitySessionContext = createContext<ActivitySessionContextValue | null>
 
 export function ActivitySessionProvider({ children }: PropsWithChildren) {
   const [session, setSession] = useState<ActivitySessionState>(createInitialActivitySession);
+  const [isSessionRestored, setIsSessionRestored] = useState(false);
+
+  useEffect(() => {
+    let isMounted = true;
+    AsyncStorage.getItem(ACTIVITY_SESSION_STORAGE_KEY)
+      .then((storedSession) => {
+        if (isMounted && storedSession) {
+          setSession(restoreActivitySession(JSON.parse(storedSession)));
+        }
+      })
+      .catch(() => {
+        // 本機儲存失敗時維持當前空白正式活動，不影響示範教學。
+      })
+      .finally(() => {
+        if (isMounted) {
+          setIsSessionRestored(true);
+        }
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isSessionRestored) {
+      return;
+    }
+    AsyncStorage.setItem(ACTIVITY_SESSION_STORAGE_KEY, JSON.stringify(session)).catch(() => {
+      // 儲存失敗時仍可完成目前本機活動；不會改寫任何示範資料。
+    });
+  }, [isSessionRestored, session]);
 
   const beginCheckIn = useCallback(() => {
-    setSession((current) => ({ ...current, workflowStarted: true }));
+    setSession((current) => ({ ...current, workflowStarted: true, completedActivitySummary: null }));
   }, []);
 
   const addGuestPlayer = useCallback((details: NewPlayerDetails) => {
@@ -83,16 +218,35 @@ export function ActivitySessionProvider({ children }: PropsWithChildren) {
         return current;
       }
 
-      const guestPlayer = createGuestPlayer(current.todayPlayers, details);
+      const guestPlayer = createGuestPlayer([...current.savedPlayers, ...current.todayPlayers], details);
       return {
         ...current,
         todayPlayers: [...current.todayPlayers, guestPlayer],
+        newPlayerThisSessionIds: recordCheckIn(current.newPlayerThisSessionIds, guestPlayer.id),
         checkedInPlayerIds: recordCheckIn(current.checkedInPlayerIds, guestPlayer.id),
         workflowStarted: true,
+        completedActivitySummary: null,
       };
     });
     return true;
   }, []);
+
+  const addSavedPlayerToActivity = useCallback((playerId: string) => {
+    if (session.rosterConfirmed || session.todayPlayers.some((player) => player.id === playerId)) {
+      return false;
+    }
+    const savedPlayer = session.savedPlayers.find((player) => player.id === playerId);
+    if (!savedPlayer) {
+      return false;
+    }
+    setSession((current) => ({
+      ...current,
+      todayPlayers: [...current.todayPlayers, { ...savedPlayer }],
+      workflowStarted: true,
+      completedActivitySummary: null,
+    }));
+    return true;
+  }, [session.rosterConfirmed, session.savedPlayers, session.todayPlayers]);
 
   const checkInPlayer = useCallback((playerId: string) => {
     setSession((current) => ({
@@ -132,13 +286,26 @@ export function ActivitySessionProvider({ children }: PropsWithChildren) {
     setSession((current) => ({ ...current, completedRoundNumbers: [] }));
   }, []);
 
-  const resetWorkflow = useCallback(() => setSession(createInitialActivitySession()), []);
+  const completeActivity = useCallback((choice: ActivityEndChoice) => {
+    setSession((current) => settleCompletedActivity(current, choice).nextSession);
+  }, []);
 
+  const clearCompletedActivitySummary = useCallback(() => {
+    setSession((current) => ({ ...current, completedActivitySummary: null }));
+  }, []);
+
+  const resetWorkflow = useCallback(() => {
+    setSession((current) => createInitialActivitySession([], current.savedPlayers));
+  }, []);
+
+  const newPlayersThisSession = useMemo(() => getNewPlayersThisSession(session), [session]);
   const value = useMemo(
     () => ({
       ...session,
+      newPlayersThisSession,
       beginCheckIn,
       addGuestPlayer,
+      addSavedPlayerToActivity,
       checkInPlayer,
       confirmRoster,
       clearGroupingConfirmation,
@@ -146,9 +313,11 @@ export function ActivitySessionProvider({ children }: PropsWithChildren) {
       selectRestingPlayer,
       confirmRoundComplete,
       clearRoundProgress,
+      completeActivity,
+      clearCompletedActivitySummary,
       resetWorkflow,
     }),
-    [addGuestPlayer, beginCheckIn, checkInPlayer, clearGroupingConfirmation, clearRoundProgress, confirmGrouping, confirmRoster, confirmRoundComplete, resetWorkflow, selectRestingPlayer, session],
+    [addGuestPlayer, addSavedPlayerToActivity, beginCheckIn, checkInPlayer, clearCompletedActivitySummary, clearGroupingConfirmation, clearRoundProgress, completeActivity, confirmGrouping, confirmRoster, confirmRoundComplete, newPlayersThisSession, resetWorkflow, selectRestingPlayer, session],
   );
 
   return <ActivitySessionContext.Provider value={value}>{children}</ActivitySessionContext.Provider>;

@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { canEnterNextRound, createGuestPlayer, createInitialActivitySession, recordCheckIn } from "../lib/activity-session";
+import { canEnterNextRound, createGuestPlayer, createInitialActivitySession, getNewPlayersThisSession, recordCheckIn, restoreActivitySession, settleCompletedActivity } from "../lib/activity-session";
+import { createDemoPlayers } from "../lib/demo-session";
+import { createSmartGroups, type Player } from "../lib/grouping";
+import { prepareGroupingPlayers } from "../lib/grouping-preparation";
+import { demoRotationStrategy } from "../lib/rotation";
+
+function existingPlayer(): Player {
+  return { id: "saved-1", name: "既有球友", skillLevel: 3, gender: "男", status: "已報到", previousGroup: "A" };
+}
 
 describe("V0.2 現場作業狀態", () => {
   it("同一位球員只能記錄一次報到", () => {
@@ -28,5 +36,99 @@ describe("V0.2 現場作業狀態", () => {
   it("不同輪次必須各自完成確認才可繼續推進", () => {
     expect(canEnterNextRound([1], 2)).toBe(false);
     expect(canEnterNextRound([1, 2], 2)).toBe(true);
+  });
+
+  it("結束比賽選擇保留時，本次新增球友進入本機球友資料且下一場今日名單清空", () => {
+    const initial = createInitialActivitySession();
+    const newPlayer = createGuestPlayer(initial.todayPlayers, { name: "新球友", skillLevel: 3.5, gender: "女" });
+    const session = { ...initial, todayPlayers: [newPlayer], newPlayerThisSessionIds: [newPlayer.id], checkedInPlayerIds: [newPlayer.id], groupingConfirmed: true, completedRoundNumbers: [1, 2, 3, 4] };
+    const settled = settleCompletedActivity(session, "keep");
+
+    expect(getNewPlayersThisSession(session)).toContainEqual(expect.objectContaining({ id: newPlayer.id }));
+    expect(settled.savedPlayers).toContainEqual(expect.objectContaining({ id: newPlayer.id, name: "新球友" }));
+    expect(settled.nextSession.todayPlayers).toEqual([]);
+    expect(settled.nextSession.checkedInPlayerIds).toEqual([]);
+    expect(settled.nextSession.newPlayerThisSessionIds).toEqual([]);
+    expect(settled.summary).toEqual({ participantCount: 1, completedRoundCount: 4, groupingCompleted: true, status: "已完成" });
+  });
+
+  it("結束比賽選擇刪除時，只刪除本次新增球友，既有球友與示範 NPC 不受影響", () => {
+    const existing = existingPlayer();
+    const initial = createInitialActivitySession([], [existing]);
+    const newPlayer = createGuestPlayer([existing], { name: "本次新球友", skillLevel: 2.5, gender: "女" });
+    const session = { ...initial, todayPlayers: [existing, newPlayer], newPlayerThisSessionIds: [newPlayer.id], checkedInPlayerIds: [existing.id, newPlayer.id], groupingConfirmed: true };
+    const demoPlayers = createDemoPlayers(12);
+    const settled = settleCompletedActivity(session, "delete-new");
+
+    expect(settled.removedPlayerIds).toEqual([newPlayer.id]);
+    expect(settled.savedPlayers).toEqual([existing]);
+    expect(settled.savedPlayers).not.toContainEqual(expect.objectContaining({ id: newPlayer.id }));
+    expect(demoPlayers).toHaveLength(12);
+    expect(demoPlayers.every((player) => player.id.startsWith("demo-"))).toBe(true);
+    expect(settled.nextSession.todayPlayers).toEqual([]);
+  });
+
+  it("刪除本次新增球友不會刪除由球友資料庫加入活動的既有球友", () => {
+    const existing = existingPlayer();
+    const initial = createInitialActivitySession([], [existing]);
+    const session = { ...initial, todayPlayers: [existing], checkedInPlayerIds: [existing.id], groupingConfirmed: true };
+    const settled = settleCompletedActivity(session, "delete-new");
+
+    expect(getNewPlayersThisSession(session)).toEqual([]);
+    expect(settled.removedPlayerIds).toEqual([]);
+    expect(settled.savedPlayers).toEqual([existing]);
+  });
+
+  it("還原裝置端資料時會排除任何示範 NPC，正式活動只保留真實球友", () => {
+    const existing = existingPlayer();
+    const demoPlayer = createDemoPlayers(12)[0];
+    const restored = restoreActivitySession({
+      savedPlayers: [existing, demoPlayer],
+      todayPlayers: [existing, demoPlayer],
+      checkedInPlayerIds: [existing.id, demoPlayer.id],
+      newPlayerThisSessionIds: [demoPlayer.id],
+      rosterConfirmed: true,
+      groupingConfirmed: true,
+      completedRoundNumbers: [1, 2, 3, 4],
+      workflowStarted: true,
+      restingPlayerId: demoPlayer.id,
+    });
+
+    expect(restored.savedPlayers).toEqual([existing]);
+    expect(restored.todayPlayers).toEqual([existing]);
+    expect(restored.checkedInPlayerIds).toEqual([existing.id]);
+    expect(restored.newPlayerThisSessionIds).toEqual([]);
+    expect(restored.restingPlayerId).toBeNull();
+  });
+
+  it("正式活動由十二人加入第十三人後，可輪休、完成四輪，並在結束時選擇保留或刪除本次新增球友", () => {
+    const initial = createInitialActivitySession();
+    const players: Player[] = [];
+    for (let index = 0; index < 13; index += 1) {
+      players.push(createGuestPlayer(players, { name: `真實球友${index + 1}`, skillLevel: 2.5 + (index % 4) * 0.5, gender: index % 2 === 0 ? "女" : "男" }));
+    }
+    const prepared = prepareGroupingPlayers(players, players[12].id);
+    const grouping = createSmartGroups(prepared.inputPlayers);
+    const schedule = demoRotationStrategy.createSchedule(prepared.inputPlayers, 0);
+    const session = {
+      ...initial,
+      todayPlayers: players,
+      newPlayerThisSessionIds: players.map((player) => player.id),
+      checkedInPlayerIds: players.map((player) => player.id),
+      groupingConfirmed: true,
+      restingPlayerId: players[12].id,
+      completedRoundNumbers: schedule.rounds.map((round) => round.roundNumber),
+    };
+    const keepResult = settleCompletedActivity(session, "keep");
+    const deleteResult = settleCompletedActivity(session, "delete-new");
+
+    expect(prepared.sourcePlayers).toHaveLength(13);
+    expect(prepared.inputPlayers).toHaveLength(12);
+    expect(grouping.groups.flatMap((group) => group.members)).toHaveLength(12);
+    expect(schedule.rounds).toHaveLength(4);
+    expect(keepResult.savedPlayers).toHaveLength(13);
+    expect(keepResult.nextSession.todayPlayers).toHaveLength(0);
+    expect(deleteResult.savedPlayers).toHaveLength(0);
+    expect(deleteResult.removedPlayerIds).toHaveLength(13);
   });
 });

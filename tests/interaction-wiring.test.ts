@@ -5,6 +5,8 @@ import { describe, expect, it } from "vitest";
 const homeSource = readFileSync("app/(tabs)/index.tsx", "utf8");
 const groupingSource = readFileSync("app/grouping.tsx", "utf8");
 const rotationSource = readFileSync("app/rotation.tsx", "utf8");
+const activityCompleteSource = readFileSync("app/activity-complete.tsx", "utf8");
+const playerDirectorySource = readFileSync("app/player-directory.tsx", "utf8");
 
 const mobileScreenSources = [homeSource, groupingSource, rotationSource];
 
@@ -41,8 +43,23 @@ describe("主要操作入口繫結", () => {
     expect(rotationSource).toContain('testID="confirm-round-completion-button"');
     expect(rotationSource).toContain('testID="toggle-full-schedule-button"');
     expect(rotationSource).toContain('testID="regenerate-rotation-button"');
+    expect(rotationSource).toContain('testID="end-match-button"');
+    expect(rotationSource).toContain('testID="keep-players-button"');
+    expect(rotationSource).toContain('testID="delete-new-players-button"');
+    expect(rotationSource).toContain('testID="confirm-delete-new-players-button"');
+    expect(rotationSource).toContain('router.replace("/activity-complete" as never)');
     expect(rotationSource).toContain("setCurrentRoundIndex(nextRoundIndex)");
     expect(rotationSource).toContain("canEnterNextRound(completedRoundNumbers");
+  });
+
+  it("活動結束摘要與球友資料畫面連接至正式活動資料，不會讀取示範 NPC", () => {
+    expect(activityCompleteSource).toContain('testID="activity-complete-home-button"');
+    expect(activityCompleteSource).toContain('testID="view-player-directory-button"');
+    expect(activityCompleteSource).toContain('router.push("/player-directory" as never)');
+    expect(playerDirectorySource).toContain("savedPlayers");
+    expect(playerDirectorySource).toContain("addSavedPlayerToActivity");
+    expect(activityCompleteSource).not.toContain("createDemoPlayers");
+    expect(playerDirectorySource).not.toContain("createDemoPlayers");
   });
 
   it("三個頁面均保留底部安全區與可捲動內容，主要操作使用大型觸控範圍", () => {

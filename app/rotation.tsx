@@ -84,17 +84,20 @@ export default function RotationScreen() {
   const {
     groupingConfirmed,
     completedRoundNumbers,
+    completeActivity,
     confirmRoundComplete,
     clearRoundProgress,
     checkedInPlayerIds,
     restingPlayerId,
     todayPlayers,
+    newPlayersThisSession,
     workflowStarted,
   } = useActivitySession();
   const [revision, setRevision] = useState(0);
   const [currentRoundIndex, setCurrentRoundIndex] = useState(0);
   const [showFullSchedule, setShowFullSchedule] = useState(false);
   const [completionConfirmPending, setCompletionConfirmPending] = useState(false);
+  const [endMatchStep, setEndMatchStep] = useState<"choices" | "delete-confirm" | null>(null);
   const [notice, setNotice] = useState("輪轉排程會使用今日正式活動中本輪上場的球友。");
 
   const checkedInPlayers = useMemo(() => todayPlayers.filter((player) => checkedInPlayerIds.includes(player.id)), [checkedInPlayerIds, todayPlayers]);
@@ -106,6 +109,7 @@ export default function RotationScreen() {
   const isLastRound = schedule ? currentRoundIndex === schedule.rounds.length - 1 : true;
   const isCurrentRoundComplete = currentRound ? completedRoundNumbers.includes(currentRound.roundNumber) : false;
   const canMoveToNextRound = currentRound && schedule ? canEnterNextRound(completedRoundNumbers, currentRound.roundNumber, schedule.rounds.length) : false;
+  const canEndMatch = groupingConfirmed && Boolean(schedule);
 
   const handleNextRound = () => {
     if (!currentRound || !schedule) {
@@ -170,6 +174,12 @@ export default function RotationScreen() {
   const handleToggleFullSchedule = () => {
     setShowFullSchedule((current) => !current);
     setNotice(showFullSchedule ? `已切換為第 ${currentRoundIndex + 1} 輪的檢視。` : "已顯示第 1 至第 4 輪完整排程。");
+  };
+
+  const handleCompleteActivity = (choice: "keep" | "delete-new") => {
+    completeActivity(choice);
+    setEndMatchStep(null);
+    router.replace("/activity-complete" as never);
   };
 
   const handleBack = () => {
@@ -326,6 +336,54 @@ export default function RotationScreen() {
           <MaterialCommunityIcons color="#0F766E" name="refresh" size={23} />
           <Text style={styles.regenerateButtonText}>重新產生輪轉</Text>
         </Pressable>
+
+        <Pressable
+          accessibilityLabel="結束比賽"
+          accessibilityRole="button"
+          disabled={!canEndMatch}
+          onPress={() => setEndMatchStep("choices")}
+          style={({ pressed }) => [styles.endMatchButton, !canEndMatch && styles.endMatchButtonDisabled, pressed && canEndMatch && styles.buttonPressed]}
+          testID="end-match-button"
+        >
+          <MaterialCommunityIcons color="#FFFFFF" name="flag-checkered" size={23} />
+          <Text style={styles.endMatchButtonText}>{canEndMatch ? "結束比賽" : "完成分組後可結束比賽"}</Text>
+        </Pressable>
+
+        {endMatchStep === "choices" ? (
+          <View style={styles.endMatchCard} testID="end-match-confirmation">
+            <View style={styles.endMatchHeader}>
+              <MaterialCommunityIcons color="#9B6200" name="flag-checkered" size={27} />
+              <Text style={styles.endMatchTitle}>結束本次比賽？</Text>
+            </View>
+            <Text style={styles.endMatchDescription}>本次活動已完成分組與輪轉。結束後，今日參加名單會初始化為下一場活動的 0 位。</Text>
+            <Text style={styles.endMatchDescription}>本次新增球友：{newPlayersThisSession.length} 位。請選擇如何處理其球友資料。</Text>
+            <Pressable accessibilityLabel="保留球友" accessibilityRole="button" onPress={() => handleCompleteActivity("keep")} style={({ pressed }) => [styles.keepPlayersButton, pressed && styles.buttonPressed]} testID="keep-players-button">
+              <Text style={styles.keepPlayersButtonText}>保留球友</Text>
+            </Pressable>
+            <Pressable accessibilityLabel="刪除本次新增球友" accessibilityRole="button" onPress={() => setEndMatchStep("delete-confirm")} style={({ pressed }) => [styles.deletePlayersButton, pressed && styles.buttonPressed]} testID="delete-new-players-button">
+              <Text style={styles.deletePlayersButtonText}>刪除本次新增球友</Text>
+            </Pressable>
+            <Pressable accessibilityLabel="取消結束比賽" accessibilityRole="button" onPress={() => setEndMatchStep(null)} style={({ pressed }) => [styles.endMatchCancelButton, pressed && styles.buttonPressed]} testID="cancel-end-match-button">
+              <Text style={styles.endMatchCancelButtonText}>取消</Text>
+            </Pressable>
+          </View>
+        ) : null}
+
+        {endMatchStep === "delete-confirm" ? (
+          <View style={styles.deleteConfirmCard} testID="delete-new-players-confirmation">
+            <Text style={styles.deleteConfirmTitle}>確定要刪除本次新增的 {newPlayersThisSession.length} 位球友嗎？</Text>
+            <Text style={styles.deleteConfirmDescription}>{newPlayersThisSession.length > 0 ? newPlayersThisSession.map((player) => player.name).join("、") : "本次沒有由「我要參加」新增的球友；既有球友不會被刪除。"}</Text>
+            <Text style={styles.deleteConfirmDescription}>示範 NPC、既有球友與活動摘要均不會被刪除。</Text>
+            <View style={styles.deleteConfirmActions}>
+              <Pressable accessibilityLabel="取消刪除本次新增球友" accessibilityRole="button" onPress={() => setEndMatchStep("choices")} style={({ pressed }) => [styles.deleteCancelButton, pressed && styles.buttonPressed]} testID="cancel-delete-new-players-button">
+                <Text style={styles.deleteCancelButtonText}>取消</Text>
+              </Pressable>
+              <Pressable accessibilityLabel="確認刪除本次新增球友" accessibilityRole="button" onPress={() => handleCompleteActivity("delete-new")} style={({ pressed }) => [styles.deleteConfirmButton, pressed && styles.buttonPressed]} testID="confirm-delete-new-players-button">
+                <Text style={styles.deleteConfirmButtonText}>確認刪除</Text>
+              </Pressable>
+            </View>
+          </View>
+        ) : null}
 
         <View accessibilityLiveRegion="polite" style={styles.notice}>
           <MaterialCommunityIcons color="#0F766E" name="information-outline" size={20} />
@@ -743,6 +801,143 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: "800",
     lineHeight: 25,
+  },
+  endMatchButton: {
+    alignItems: "center",
+    backgroundColor: "#A64734",
+    borderRadius: 18,
+    flexDirection: "row",
+    gap: 8,
+    justifyContent: "center",
+    minHeight: 60,
+    paddingHorizontal: 16,
+  },
+  endMatchButtonDisabled: {
+    backgroundColor: "#A59B96",
+  },
+  endMatchButtonText: {
+    color: "#FFFFFF",
+    fontSize: 18,
+    fontWeight: "800",
+    lineHeight: 25,
+  },
+  endMatchCard: {
+    backgroundColor: "#FFF7E1",
+    borderColor: "#E6C979",
+    borderRadius: 19,
+    borderWidth: 1.5,
+    gap: 11,
+    padding: 17,
+  },
+  endMatchHeader: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 8,
+  },
+  endMatchTitle: {
+    color: "#523D1B",
+    fontSize: 21,
+    fontWeight: "800",
+    lineHeight: 28,
+  },
+  endMatchDescription: {
+    color: "#785300",
+    fontSize: 15,
+    fontWeight: "600",
+    lineHeight: 22,
+  },
+  keepPlayersButton: {
+    alignItems: "center",
+    backgroundColor: "#0F766E",
+    borderRadius: 14,
+    justifyContent: "center",
+    minHeight: 54,
+  },
+  keepPlayersButtonText: {
+    color: "#FFFFFF",
+    fontSize: 17,
+    fontWeight: "800",
+    lineHeight: 24,
+  },
+  deletePlayersButton: {
+    alignItems: "center",
+    backgroundColor: "#FFFFFF",
+    borderColor: "#A64734",
+    borderRadius: 14,
+    borderWidth: 1.5,
+    justifyContent: "center",
+    minHeight: 54,
+  },
+  deletePlayersButtonText: {
+    color: "#A64734",
+    fontSize: 17,
+    fontWeight: "800",
+    lineHeight: 24,
+  },
+  endMatchCancelButton: {
+    alignItems: "center",
+    justifyContent: "center",
+    minHeight: 44,
+  },
+  endMatchCancelButtonText: {
+    color: "#42645E",
+    fontSize: 16,
+    fontWeight: "800",
+    lineHeight: 22,
+  },
+  deleteConfirmCard: {
+    backgroundColor: "#FFF1EF",
+    borderColor: "#E5ABA1",
+    borderRadius: 19,
+    borderWidth: 1.5,
+    gap: 11,
+    padding: 17,
+  },
+  deleteConfirmTitle: {
+    color: "#7D2B20",
+    fontSize: 20,
+    fontWeight: "800",
+    lineHeight: 28,
+  },
+  deleteConfirmDescription: {
+    color: "#87463C",
+    fontSize: 15,
+    fontWeight: "600",
+    lineHeight: 22,
+  },
+  deleteConfirmActions: {
+    flexDirection: "row",
+    gap: 10,
+  },
+  deleteCancelButton: {
+    alignItems: "center",
+    backgroundColor: "#FFFFFF",
+    borderColor: "#A64734",
+    borderRadius: 14,
+    borderWidth: 1,
+    flex: 1,
+    justifyContent: "center",
+    minHeight: 54,
+  },
+  deleteCancelButtonText: {
+    color: "#A64734",
+    fontSize: 16,
+    fontWeight: "800",
+    lineHeight: 22,
+  },
+  deleteConfirmButton: {
+    alignItems: "center",
+    backgroundColor: "#A64734",
+    borderRadius: 14,
+    flex: 1.4,
+    justifyContent: "center",
+    minHeight: 54,
+  },
+  deleteConfirmButtonText: {
+    color: "#FFFFFF",
+    fontSize: 16,
+    fontWeight: "800",
+    lineHeight: 22,
   },
   notice: {
     alignItems: "flex-start",
