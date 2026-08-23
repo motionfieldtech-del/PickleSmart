@@ -27,4 +27,14 @@ describe("智慧分組", () => {
       alternative.groups[0].members.map((player) => player.id),
     );
   });
+
+  it("十位已報到示範球員仍可分成兩組，並顯示實際人數的分組結果", () => {
+    const checkedInPlayers = demoPlayers.slice(0, 10);
+    const result = createSmartGroups(checkedInPlayers);
+
+    expect(result.groups).toHaveLength(2);
+    expect(result.groups[0].members).toHaveLength(5);
+    expect(result.groups[1].members).toHaveLength(5);
+    expect(result.groups.flatMap((group) => group.members)).toHaveLength(10);
+  });
 });

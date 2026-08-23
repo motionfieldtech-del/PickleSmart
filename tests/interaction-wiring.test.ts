@@ -11,6 +11,7 @@ const mobileScreenSources = [homeSource, groupingSource, rotationSource];
 describe("主要操作入口繫結", () => {
   it("首頁的參加、今日分組與輪轉排程入口皆已連接", () => {
     expect(homeSource).toContain('testID="attendance-button"');
+    expect(homeSource).toContain("beginCheckIn()");
     expect(homeSource).toContain('router.push("/grouping" as never)');
     expect(homeSource).toContain('router.push("/rotation" as never)');
     expect(homeSource).toContain('testID="feedback-button"');
@@ -25,6 +26,8 @@ describe("主要操作入口繫結", () => {
     expect(groupingSource).toContain('testID="confirm-grouping-button"');
     expect(groupingSource).toContain('testID="go-rotation-button"');
     expect(groupingSource).toContain("setIsConfirmed(true)");
+    expect(groupingSource).toContain("目前人數不足 12 人，仍可進行分組。");
+    expect(groupingSource).toContain("createSmartGroups(checkedInPlayers, 0)");
   });
 
   it("輪轉排程頁具備下一輪、完整排程與重新產生操作", () => {
@@ -34,6 +37,7 @@ describe("主要操作入口繫結", () => {
     expect(rotationSource).toContain('testID="toggle-full-schedule-button"');
     expect(rotationSource).toContain('testID="regenerate-rotation-button"');
     expect(rotationSource).toContain("setCurrentRoundIndex(nextRoundIndex)");
+    expect(rotationSource).toContain("canEnterNextRound(completedRoundNumbers");
   });
 
   it("三個頁面均保留底部安全區與可捲動內容，主要操作使用大型觸控範圍", () => {
