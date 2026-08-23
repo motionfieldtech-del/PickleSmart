@@ -27,7 +27,10 @@ describe("主要操作入口繫結", () => {
     expect(groupingSource).toContain('testID="go-rotation-button"');
     expect(groupingSource).toContain("setIsConfirmed(true)");
     expect(groupingSource).toContain("目前人數不足 12 人，仍可進行分組。");
-    expect(groupingSource).toContain("createSmartGroups(checkedInPlayers, 0)");
+    expect(groupingSource).toContain("todayPlayers.filter");
+    expect(groupingSource).toContain("prepareGroupingPlayers(checkedInPlayers");
+    expect(groupingSource).toContain("createSmartGroups(prepared.inputPlayers, 0)");
+    expect(groupingSource).toContain('testID={`rest-${player.id}`}');
   });
 
   it("輪轉排程頁具備下一輪、完整排程與重新產生操作", () => {

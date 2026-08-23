@@ -6,11 +6,12 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from "react-native";
 
 import { ScreenContainer } from "@/components/screen-container";
-import { initialAttendance, toggleAttendance } from "@/lib/attendance";
+import { getParticipantCount } from "@/lib/attendance";
 import { useActivitySession } from "@/lib/activity-session";
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
@@ -47,8 +48,11 @@ function ActionButton({ icon, title, description, onPress, testID }: ActionButto
 
 export default function HomeScreen() {
   const router = useRouter();
-  const { beginCheckIn } = useActivitySession();
-  const [attendance, setAttendance] = useState(initialAttendance);
+  const { addGuestPlayer, beginCheckIn, rosterConfirmed, todayPlayers } = useActivitySession();
+  const [isJoinFormOpen, setIsJoinFormOpen] = useState(false);
+  const [guestName, setGuestName] = useState("");
+  const [guestSkillLevel, setGuestSkillLevel] = useState(3);
+  const [guestGender, setGuestGender] = useState<"女" | "男">("女");
   const [notice, setNotice] = useState("歡迎使用 PickleSmart");
 
   useEffect(() => {
@@ -61,12 +65,26 @@ export default function HomeScreen() {
   }, [notice]);
 
   const handleAttendance = () => {
-    const nextAttendance = toggleAttendance(attendance);
-    setAttendance(nextAttendance);
-    if (nextAttendance.isJoined) {
-      beginCheckIn();
+    if (rosterConfirmed) {
+      setNotice("今日名單已確認；請由主持人返回分組流程後再調整球員名單。");
+      return;
     }
-    setNotice(nextAttendance.isJoined ? "已加入今日活動，請前往今日分組開始球員報到。" : "已取消今日活動參加。" );
+
+    if (!isJoinFormOpen) {
+      beginCheckIn();
+      setIsJoinFormOpen(true);
+      setNotice("請輸入新球友姓名，加入後會自動標示為已報到。");
+      return;
+    }
+
+    if (!addGuestPlayer({ name: guestName, skillLevel: guestSkillLevel, gender: guestGender })) {
+      setNotice("請先輸入新球友姓名。");
+      return;
+    }
+
+    setGuestName("");
+    setIsJoinFormOpen(false);
+    setNotice("新球友已加入並完成報到，今日名單與智慧分組會使用這位球友資料。");
   };
 
   const showComingSoon = (feature: string) => {
@@ -122,34 +140,87 @@ export default function HomeScreen() {
             <Text style={styles.participantSubLabel}>一起享受球場時光</Text>
           </View>
           <View style={styles.participantNumberGroup}>
-            <Text accessibilityLabel={`目前 ${attendance.participantCount} 位球友已參加`} style={styles.participantNumber}>
-              {attendance.participantCount}
+            <Text accessibilityLabel={`目前 ${getParticipantCount(todayPlayers)} 位球友已參加`} style={styles.participantNumber}>
+              {getParticipantCount(todayPlayers)}
             </Text>
             <Text style={styles.participantUnit}>位</Text>
           </View>
         </View>
 
         <Pressable
-          accessibilityHint="點選後可加入或取消參加今日活動"
-          accessibilityLabel={attendance.isJoined ? "已加入今日活動，點選可取消" : "我要參加今日活動"}
+          accessibilityHint={isJoinFormOpen ? "將輸入的新球友加入今日活動並自動報到" : "開啟新球友加入表單"}
+          accessibilityLabel={isJoinFormOpen ? "加入並報到新球友" : "我要參加今日活動"}
           accessibilityRole="button"
           onPress={handleAttendance}
           style={({ pressed }) => [
             styles.primaryButton,
-            attendance.isJoined && styles.primaryButtonJoined,
             pressed && styles.buttonPressed,
           ]}
           testID="attendance-button"
         >
           <MaterialCommunityIcons
-            color={attendance.isJoined ? "#0F766E" : "#FFFFFF"}
-            name={attendance.isJoined ? "check-circle" : "account-plus-outline"}
+            color="#FFFFFF"
+            name={isJoinFormOpen ? "account-check-outline" : "account-plus-outline"}
             size={25}
           />
-          <Text style={[styles.primaryButtonText, attendance.isJoined && styles.primaryButtonTextJoined]}>
-            {attendance.isJoined ? "已加入今日活動" : "我要參加"}
+          <Text style={styles.primaryButtonText}>
+            {isJoinFormOpen ? "加入並報到" : "我要參加"}
           </Text>
         </Pressable>
+
+        {isJoinFormOpen ? (
+          <View style={styles.joinFormCard}>
+            <Text style={styles.joinFormTitle}>新增今日球友</Text>
+            <Text style={styles.joinFormDescription}>姓名會直接加入今日名單，並供智慧分組使用。</Text>
+            <TextInput
+              accessibilityLabel="新球友姓名"
+              autoCapitalize="words"
+              maxLength={20}
+              onChangeText={setGuestName}
+              placeholder="請輸入姓名"
+              placeholderTextColor="#7F938F"
+              returnKeyType="done"
+              style={styles.nameInput}
+              value={guestName}
+            />
+            <Text style={styles.fieldLabel}>球技程度</Text>
+            <View style={styles.choiceRow}>
+              {[2.5, 3, 3.5, 4].map((skillLevel) => (
+                <Pressable
+                  accessibilityLabel={`球技 ${skillLevel}`}
+                  accessibilityRole="button"
+                  key={skillLevel}
+                  onPress={() => setGuestSkillLevel(skillLevel)}
+                  style={[styles.choiceButton, guestSkillLevel === skillLevel && styles.choiceButtonSelected]}
+                >
+                  <Text style={[styles.choiceButtonText, guestSkillLevel === skillLevel && styles.choiceButtonTextSelected]}>{skillLevel}</Text>
+                </Pressable>
+              ))}
+            </View>
+            <Text style={styles.fieldLabel}>性別</Text>
+            <View style={styles.choiceRow}>
+              {(["女", "男"] as const).map((gender) => (
+                <Pressable
+                  accessibilityLabel={gender}
+                  accessibilityRole="button"
+                  key={gender}
+                  onPress={() => setGuestGender(gender)}
+                  style={[styles.choiceButton, guestGender === gender && styles.choiceButtonSelected]}
+                >
+                  <Text style={[styles.choiceButtonText, guestGender === gender && styles.choiceButtonTextSelected]}>{gender}</Text>
+                </Pressable>
+              ))}
+            </View>
+            <Pressable
+              accessibilityLabel="取消新增球友"
+              accessibilityRole="button"
+              onPress={() => setIsJoinFormOpen(false)}
+              style={({ pressed }) => [styles.cancelJoinButton, pressed && styles.buttonPressed]}
+            >
+              <Text style={styles.cancelJoinButtonText}>暫不加入</Text>
+            </Pressable>
+          </View>
+        ) : null}
 
         <Text style={styles.sectionTitle}>快速功能</Text>
         <View style={styles.actionsGroup}>
@@ -375,6 +446,85 @@ const styles = StyleSheet.create({
   },
   primaryButtonTextJoined: {
     color: "#0F766E",
+  },
+  joinFormCard: {
+    backgroundColor: "#F8FCFA",
+    borderColor: "#BBDDD3",
+    borderRadius: 18,
+    borderWidth: 1,
+    gap: 10,
+    padding: 16,
+  },
+  joinFormTitle: {
+    color: "#17312D",
+    fontSize: 19,
+    fontWeight: "800",
+    lineHeight: 26,
+  },
+  joinFormDescription: {
+    color: "#52706A",
+    fontSize: 14,
+    fontWeight: "500",
+    lineHeight: 20,
+  },
+  nameInput: {
+    backgroundColor: "#FFFFFF",
+    borderColor: "#87BBAF",
+    borderRadius: 12,
+    borderWidth: 1.5,
+    color: "#17312D",
+    fontSize: 18,
+    fontWeight: "600",
+    minHeight: 52,
+    paddingHorizontal: 14,
+  },
+  fieldLabel: {
+    color: "#315C55",
+    fontSize: 15,
+    fontWeight: "800",
+    lineHeight: 21,
+    marginTop: 2,
+  },
+  choiceRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  choiceButton: {
+    alignItems: "center",
+    backgroundColor: "#FFFFFF",
+    borderColor: "#9BCFC0",
+    borderRadius: 10,
+    borderWidth: 1,
+    justifyContent: "center",
+    minHeight: 42,
+    minWidth: 56,
+    paddingHorizontal: 12,
+  },
+  choiceButtonSelected: {
+    backgroundColor: "#0F766E",
+    borderColor: "#0F766E",
+  },
+  choiceButtonText: {
+    color: "#25554E",
+    fontSize: 16,
+    fontWeight: "800",
+    lineHeight: 22,
+  },
+  choiceButtonTextSelected: {
+    color: "#FFFFFF",
+  },
+  cancelJoinButton: {
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 2,
+    minHeight: 40,
+  },
+  cancelJoinButtonText: {
+    color: "#23665D",
+    fontSize: 16,
+    fontWeight: "800",
+    lineHeight: 22,
   },
   actionsGroup: {
     backgroundColor: "#FFFFFF",

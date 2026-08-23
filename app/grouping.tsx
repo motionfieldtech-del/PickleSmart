@@ -5,7 +5,8 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-nati
 
 import { ScreenContainer } from "@/components/screen-container";
 import { useActivitySession } from "@/lib/activity-session";
-import { createSmartGroups, demoPlayers, type GroupingResult, type Player, type SmartGroup } from "@/lib/grouping";
+import { createSmartGroups, type GroupingResult, type Player, type SmartGroup } from "@/lib/grouping";
+import { prepareGroupingPlayers } from "@/lib/grouping-preparation";
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
 
@@ -73,6 +74,7 @@ export default function GroupingScreen() {
   const {
     checkedInPlayerIds,
     checkInPlayer,
+    todayPlayers,
     rosterConfirmed,
     confirmRoster,
     clearGroupingConfirmation,
@@ -82,10 +84,12 @@ export default function GroupingScreen() {
   const [revision, setRevision] = useState(0);
   const [result, setResult] = useState<GroupingResult | null>(null);
   const [isConfirmed, setIsConfirmed] = useState(false);
+  const [restingPlayer, setRestingPlayer] = useState<Player | null>(null);
   const [notice, setNotice] = useState("請先確認今日球員名單，再開始智慧分組。");
 
-  const checkedInPlayers = useMemo(() => demoPlayers.filter((player) => checkedInPlayerIds.includes(player.id)), [checkedInPlayerIds]);
-  const isUnderCapacity = checkedInPlayers.length < demoPlayers.length;
+  const checkedInPlayers = useMemo(() => todayPlayers.filter((player) => checkedInPlayerIds.includes(player.id)), [checkedInPlayerIds, todayPlayers]);
+  const isUnderCapacity = checkedInPlayers.length < 12;
+  const isOddPlayerCount = checkedInPlayers.length % 2 !== 0;
 
   const handleSmartGrouping = () => {
     if (!rosterConfirmed) {
@@ -93,28 +97,31 @@ export default function GroupingScreen() {
       return;
     }
 
-    if (checkedInPlayers.length < 2) {
-      setNotice("請至少完成 2 位球員報到後，再進行示範分組。");
-      return;
-    }
-
-    if (checkedInPlayers.length % 2 !== 0) {
-      setNotice(`目前實際 ${checkedInPlayers.length} 人；為維持兩組人數平均，請再報到 1 位球員後分組。`);
+    let prepared;
+    try {
+      prepared = prepareGroupingPlayers(checkedInPlayers, restingPlayer?.id);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "目前無法準備智慧分組名單。");
       return;
     }
 
     setRevision(0);
     clearGroupingConfirmation();
-    setResult(createSmartGroups(checkedInPlayers, 0));
+    setResult(createSmartGroups(prepared.inputPlayers, 0));
     setIsConfirmed(false);
-    setNotice(`已依球技、混合組隊與上一輪組別完成 ${checkedInPlayers.length} 位球員的示範分組。`);
+    setNotice(
+      prepared.restingPlayer
+        ? `已完成 ${prepared.inputPlayers.length} 位球員的示範分組；${prepared.restingPlayer.name} 本輪輪休。`
+        : `已依球技、混合組隊與上一輪組別完成 ${prepared.inputPlayers.length} 位球員的示範分組。`,
+    );
   };
 
   const handleRegroup = () => {
+    const prepared = prepareGroupingPlayers(checkedInPlayers, restingPlayer?.id);
     const nextRevision = revision + 1;
     setRevision(nextRevision);
     clearGroupingConfirmation();
-    setResult(createSmartGroups(checkedInPlayers, nextRevision));
+    setResult(createSmartGroups(prepared.inputPlayers, nextRevision));
     setIsConfirmed(false);
     setNotice("已提供另一個平衡的示範分組方案。");
   };
@@ -135,7 +142,7 @@ export default function GroupingScreen() {
     setNotice(
       isUnderCapacity
         ? `目前實際 ${checkedInPlayers.length} 人，不足 12 人，仍可進行分組。`
-        : "今日 12 位球員名單已確認，可開始智慧分組。",
+        : `今日 ${checkedInPlayers.length} 位球員名單已確認，可開始智慧分組。`,
     );
   };
 
@@ -185,7 +192,7 @@ export default function GroupingScreen() {
             </View>
 
             <View style={styles.rosterGroup}>
-              {demoPlayers.map((player) => (
+              {todayPlayers.map((player) => (
                 <View key={player.id} style={styles.checkInRow}>
                   <PlayerCard player={player} status={checkedInPlayerIds.includes(player.id) ? "已報到" : "未報到"} />
                   <Pressable
@@ -214,6 +221,29 @@ export default function GroupingScreen() {
               <Text style={styles.rosterSummaryTitle}>今日實際人數：{checkedInPlayers.length} 位</Text>
               <Text style={styles.rosterSummaryText}>{rosterConfirmed ? "名單已確認，可開始分組。" : "請逐位點選「報到」，再確認今日球員。"}</Text>
             </View>
+
+            {rosterConfirmed && isOddPlayerCount ? (
+              <View style={styles.restSelectionCard}>
+                <Text style={styles.restSelectionTitle}>目前 {checkedInPlayers.length} 人，請選 1 位本輪輪休</Text>
+                <Text style={styles.restSelectionDescription}>所有球友都保留在今日名單；輪休者不會送入本次兩組等量分組。</Text>
+                <View style={styles.restChoices}>
+                  {checkedInPlayers.map((player) => (
+                    <Pressable
+                      accessibilityLabel={`選擇 ${player.name} 本輪輪休`}
+                      accessibilityRole="button"
+                      key={player.id}
+                      onPress={() => setRestingPlayer(player)}
+                      style={[styles.restChoiceButton, restingPlayer?.id === player.id && styles.restChoiceButtonSelected]}
+                      testID={`rest-${player.id}`}
+                    >
+                      <Text style={[styles.restChoiceButtonText, restingPlayer?.id === player.id && styles.restChoiceButtonTextSelected]}>
+                        {restingPlayer?.id === player.id ? `${player.name}（輪休）` : player.name}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+            ) : null}
 
             {isUnderCapacity ? (
               <View style={styles.capacityWarning}>
@@ -268,6 +298,16 @@ export default function GroupingScreen() {
             {result.groups.map((group) => (
               <GroupCard group={group} key={group.id} />
             ))}
+
+            {restingPlayer ? (
+              <View style={styles.restResultCard}>
+                <MaterialCommunityIcons color="#9B6200" name="seat-outline" size={24} />
+                <View style={styles.restResultTextGroup}>
+                  <Text style={styles.restResultTitle}>本輪輪休：{restingPlayer.name}</Text>
+                  <Text style={styles.restResultDescription}>此球友仍保留在今日名單，下一次分組可重新選擇輪休人員。</Text>
+                </View>
+              </View>
+            ) : null}
 
             {!isConfirmed ? (
               <View style={styles.buttonRow}>
@@ -558,6 +598,53 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     lineHeight: 20,
   },
+  restSelectionCard: {
+    backgroundColor: "#FFF7E1",
+    borderColor: "#F0D38A",
+    borderRadius: 17,
+    borderWidth: 1,
+    gap: 9,
+    padding: 15,
+  },
+  restSelectionTitle: {
+    color: "#684900",
+    fontSize: 18,
+    fontWeight: "800",
+    lineHeight: 25,
+  },
+  restSelectionDescription: {
+    color: "#785300",
+    fontSize: 14,
+    fontWeight: "600",
+    lineHeight: 20,
+  },
+  restChoices: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  restChoiceButton: {
+    backgroundColor: "#FFFFFF",
+    borderColor: "#D5B75C",
+    borderRadius: 10,
+    borderWidth: 1,
+    minHeight: 42,
+    paddingHorizontal: 12,
+    justifyContent: "center",
+  },
+  restChoiceButtonSelected: {
+    backgroundColor: "#9B6200",
+    borderColor: "#9B6200",
+  },
+  restChoiceButtonText: {
+    color: "#785300",
+    fontSize: 15,
+    fontWeight: "800",
+    lineHeight: 21,
+  },
+  restChoiceButtonTextSelected: {
+    color: "#FFFFFF",
+  },
   capacityWarning: {
     alignItems: "center",
     backgroundColor: "#FFF7E1",
@@ -667,6 +754,31 @@ const styles = StyleSheet.create({
   },
   resultBannerDescription: {
     color: "#42645E",
+    fontSize: 14,
+    fontWeight: "600",
+    lineHeight: 20,
+  },
+  restResultCard: {
+    alignItems: "center",
+    backgroundColor: "#FFF7E1",
+    borderColor: "#F0D38A",
+    borderRadius: 17,
+    borderWidth: 1,
+    flexDirection: "row",
+    gap: 10,
+    padding: 15,
+  },
+  restResultTextGroup: {
+    flex: 1,
+  },
+  restResultTitle: {
+    color: "#684900",
+    fontSize: 18,
+    fontWeight: "800",
+    lineHeight: 25,
+  },
+  restResultDescription: {
+    color: "#785300",
     fontSize: 14,
     fontWeight: "600",
     lineHeight: 20,

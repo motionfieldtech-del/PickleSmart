@@ -1,19 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { initialAttendance, toggleAttendance } from "../lib/attendance";
+import { getParticipantCount } from "../lib/attendance";
+import { createGuestPlayer } from "../lib/activity-session";
+import { demoPlayers } from "../lib/grouping";
 
-describe("活動參加狀態", () => {
-  it("加入活動時會更新報名狀態並增加人數", () => {
-    expect(toggleAttendance(initialAttendance)).toEqual({
-      isJoined: true,
-      participantCount: 13,
-    });
-  });
+describe("活動參加名單", () => {
+  it("首頁人數由共享今日名單推導，新增球友後會由 12 變為 13", () => {
+    const newPlayer = createGuestPlayer(demoPlayers, { name: "林新球友", skillLevel: 3, gender: "女" });
+    const todayPlayers = [...demoPlayers, newPlayer];
 
-  it("取消參加時不會讓人數低於零", () => {
-    expect(toggleAttendance({ isJoined: true, participantCount: 0 })).toEqual({
-      isJoined: false,
-      participantCount: 0,
-    });
+    expect(getParticipantCount(todayPlayers)).toBe(13);
+    expect(todayPlayers).toContainEqual(expect.objectContaining({ id: newPlayer.id, name: "林新球友" }));
   });
 });
