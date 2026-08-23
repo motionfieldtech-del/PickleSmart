@@ -19,6 +19,11 @@ describe("主要操作入口繫結", () => {
     expect(homeSource).toContain('testID="demo-tutorial-button"');
     expect(homeSource).toContain('router.push("/demo" as never)');
     expect(homeSource).toContain('testID="feedback-button"');
+    expect(homeSource).toContain("savedPlayers");
+    expect(homeSource).toContain('testID="saved-players-hint"');
+    expect(homeSource).toContain("已保留球友 {savedPlayers.length} 位");
+    expect(homeSource).toContain("可從「球友資料」加入今日活動");
+    expect(homeSource).toContain('router.push("/player-directory" as never)');
     expect(homeSource).toContain("程式開發者：陳品言");
   });
 

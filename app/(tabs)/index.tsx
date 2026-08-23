@@ -48,7 +48,7 @@ function ActionButton({ icon, title, description, onPress, testID }: ActionButto
 
 export default function HomeScreen() {
   const router = useRouter();
-  const { addGuestPlayer, beginCheckIn, rosterConfirmed, todayPlayers } = useActivitySession();
+  const { addGuestPlayer, beginCheckIn, rosterConfirmed, savedPlayers, todayPlayers } = useActivitySession();
   const [isJoinFormOpen, setIsJoinFormOpen] = useState(false);
   const [guestName, setGuestName] = useState("");
   const [guestSkillLevel, setGuestSkillLevel] = useState(3);
@@ -146,6 +146,26 @@ export default function HomeScreen() {
             <Text style={styles.participantUnit}>位</Text>
           </View>
         </View>
+
+        {savedPlayers.length > 0 ? (
+          <Pressable
+            accessibilityHint="開啟球友資料，手動選擇已保留球友加入今日活動"
+            accessibilityLabel={`已保留球友 ${savedPlayers.length} 位，查看球友資料`}
+            accessibilityRole="button"
+            onPress={() => router.push("/player-directory" as never)}
+            style={({ pressed }) => [styles.savedPlayersHint, pressed && styles.buttonPressed]}
+            testID="saved-players-hint"
+          >
+            <View style={styles.savedPlayersHintIcon}>
+              <MaterialCommunityIcons color="#0F766E" name="account-heart-outline" size={23} />
+            </View>
+            <View style={styles.savedPlayersHintTextGroup}>
+              <Text style={styles.savedPlayersHintTitle}>已保留球友 {savedPlayers.length} 位</Text>
+              <Text style={styles.savedPlayersHintDescription}>可從「球友資料」加入今日活動</Text>
+            </View>
+            <MaterialCommunityIcons color="#0F766E" name="chevron-right" size={24} />
+          </Pressable>
+        ) : null}
 
         <Pressable
           accessibilityHint={isJoinFormOpen ? "將輸入的新球友加入今日活動並自動報到" : "開啟新球友加入表單"}
@@ -424,6 +444,41 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     lineHeight: 23,
     marginLeft: 3,
+  },
+  savedPlayersHint: {
+    alignItems: "center",
+    backgroundColor: "#EAF5F1",
+    borderColor: "#BBDDD3",
+    borderRadius: 16,
+    borderWidth: 1,
+    flexDirection: "row",
+    gap: 11,
+    minHeight: 72,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+  },
+  savedPlayersHintIcon: {
+    alignItems: "center",
+    backgroundColor: "#FFFFFF",
+    borderRadius: 13,
+    height: 44,
+    justifyContent: "center",
+    width: 44,
+  },
+  savedPlayersHintTextGroup: {
+    flex: 1,
+  },
+  savedPlayersHintTitle: {
+    color: "#17312D",
+    fontSize: 17,
+    fontWeight: "800",
+    lineHeight: 24,
+  },
+  savedPlayersHintDescription: {
+    color: "#315D55",
+    fontSize: 14,
+    fontWeight: "600",
+    lineHeight: 20,
   },
   primaryButton: {
     alignItems: "center",
