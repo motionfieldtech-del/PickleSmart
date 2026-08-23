@@ -48,6 +48,11 @@ describe("主要操作入口繫結", () => {
     expect(rotationSource).toContain('testID="delete-new-players-button"');
     expect(rotationSource).toContain('testID="confirm-delete-new-players-button"');
     expect(rotationSource).toContain('router.replace("/activity-complete" as never)');
+    expect(rotationSource).toContain("const canEndMatch = groupingConfirmed;");
+    expect(rotationSource).not.toContain("const canEndMatch = groupingConfirmed && Boolean(schedule);");
+    expect(rotationSource).toContain('Alert.alert("結束今天的比賽？"');
+    expect(rotationSource).toContain('{ text: "取消", style: "cancel" }');
+    expect(rotationSource).toContain('{ text: "結束比賽", style: "destructive", onPress: () => setEndMatchStep("choices") }');
     expect(rotationSource).toContain("setCurrentRoundIndex(nextRoundIndex)");
     expect(rotationSource).toContain("canEnterNextRound(completedRoundNumbers");
   });

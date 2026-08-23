@@ -103,3 +103,12 @@
 - [x] iPhone 實機驗收：不重試不穩 Tunnel，評估 EAS／TestFlight 作為替代路徑
 - [ ] iPhone 實機驗收：確認核心真實活動與示範教學流程的可執行驗收方法
 - [ ] iPhone 實機驗收：回報 Tunnel、EAS／TestFlight、Bug 與現場測試狀態
+- [ ] iPhone 實機驗收：確認結束比賽的保留、刪除、名單重設與球友資料流程
+- [ ] iPhone 實機驗收：確認十二／十三人正式流程與示範 NPC 隔離
+- [x] iPhone 實機驗收：記錄 Expo Go 無法下載 iOS entry.bundle，暫停功能驗收
+- [x] iPhone 連線修復：實測 Metro、Tunnel、iOS manifest 與完整 entry.bundle
+- [x] iPhone 連線修復：使用者確認 Tunnel 恢復後可再次進入首頁
+- [x] 結束比賽診斷：追蹤正式 UI 入口、disabled 條件、活動狀態與 onPress 導航
+- [x] 結束比賽診斷：回報根因與最小修正方案，不改動分組、輪轉或示範教學
+- [x] 結束比賽修正：依核准方案調整啟用條件與兩段確認，僅影響正式輪轉頁
+- [ ] iPhone 連線修復：只在診斷證實後採取單一路徑修復並提供新連結

@@ -109,7 +109,8 @@ export default function RotationScreen() {
   const isLastRound = schedule ? currentRoundIndex === schedule.rounds.length - 1 : true;
   const isCurrentRoundComplete = currentRound ? completedRoundNumbers.includes(currentRound.roundNumber) : false;
   const canMoveToNextRound = currentRound && schedule ? canEnterNextRound(completedRoundNumbers, currentRound.roundNumber, schedule.rounds.length) : false;
-  const canEndMatch = groupingConfirmed && Boolean(schedule);
+  /** 正式活動完成分組後即可結束；不以本輪是否剛好 12 位上場作為結束條件。 */
+  const canEndMatch = groupingConfirmed;
 
   const handleNextRound = () => {
     if (!currentRound || !schedule) {
@@ -180,6 +181,17 @@ export default function RotationScreen() {
     completeActivity(choice);
     setEndMatchStep(null);
     router.replace("/activity-complete" as never);
+  };
+
+  const handleBeginEndMatch = () => {
+    if (!groupingConfirmed) {
+      setNotice("請先在今日分組確認分組結果，才能結束正式活動。");
+      return;
+    }
+    Alert.alert("結束今天的比賽？", "結束後，今日活動將結束，您可以選擇是否保留本場新增球友。", [
+      { text: "取消", style: "cancel" },
+      { text: "結束比賽", style: "destructive", onPress: () => setEndMatchStep("choices") },
+    ]);
   };
 
   const handleBack = () => {
@@ -341,7 +353,7 @@ export default function RotationScreen() {
           accessibilityLabel="結束比賽"
           accessibilityRole="button"
           disabled={!canEndMatch}
-          onPress={() => setEndMatchStep("choices")}
+          onPress={handleBeginEndMatch}
           style={({ pressed }) => [styles.endMatchButton, !canEndMatch && styles.endMatchButtonDisabled, pressed && canEndMatch && styles.buttonPressed]}
           testID="end-match-button"
         >
