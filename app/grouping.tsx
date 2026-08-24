@@ -90,6 +90,7 @@ export default function GroupingScreen() {
 
   const checkedInPlayers = useMemo(() => todayPlayers.filter((player) => checkedInPlayerIds.includes(player.id)), [checkedInPlayerIds, todayPlayers]);
   const restingPlayer = useMemo(() => checkedInPlayers.find((player) => player.id === restingPlayerId) ?? null, [checkedInPlayers, restingPlayerId]);
+  const hasMinimumRosterSize = checkedInPlayers.length >= 2;
   const isUnderCapacity = checkedInPlayers.length < 12;
   const isOddPlayerCount = checkedInPlayers.length % 2 !== 0;
 
@@ -140,6 +141,10 @@ export default function GroupingScreen() {
   };
 
   const handleConfirmRoster = () => {
+    if (!hasMinimumRosterSize) {
+      setNotice(`至少需要 2 位球友已報到，目前已報到 ${checkedInPlayers.length} 位。`);
+      return;
+    }
     confirmRoster();
     setNotice(
       isUnderCapacity
@@ -222,7 +227,13 @@ export default function GroupingScreen() {
             <View style={styles.rosterSummaryCard}>
               <Text style={styles.rosterSummaryTitle}>總參加人數：{todayPlayers.length} 位</Text>
               <Text style={styles.rosterSummaryText}>本輪已報到：{checkedInPlayers.length} 位</Text>
-              <Text style={styles.rosterSummaryText}>{rosterConfirmed ? "名單已確認，可開始分組。" : "請逐位點選「報到」，再確認今日球員。"}</Text>
+              <Text style={styles.rosterSummaryText}>
+                {rosterConfirmed
+                  ? "名單已確認，可開始分組。"
+                  : hasMinimumRosterSize
+                    ? "請逐位點選「報到」，再確認今日球員。"
+                    : "至少需要 2 位球友已報到，才能確認今日球員。"}
+              </Text>
             </View>
 
             {rosterConfirmed && isOddPlayerCount ? (
@@ -258,13 +269,20 @@ export default function GroupingScreen() {
             <Pressable
               accessibilityLabel="確認今日球員"
               accessibilityRole="button"
-              disabled={rosterConfirmed}
+              disabled={rosterConfirmed || !hasMinimumRosterSize}
               onPress={handleConfirmRoster}
-              style={({ pressed }) => [styles.rosterConfirmButton, rosterConfirmed && styles.rosterConfirmButtonDone, pressed && !rosterConfirmed && styles.buttonPressed]}
+              style={({ pressed }) => [
+                styles.rosterConfirmButton,
+                rosterConfirmed && styles.rosterConfirmButtonDone,
+                !rosterConfirmed && !hasMinimumRosterSize && styles.rosterConfirmButtonPending,
+                pressed && !rosterConfirmed && hasMinimumRosterSize && styles.buttonPressed,
+              ]}
               testID="confirm-roster-button"
             >
               <MaterialCommunityIcons color="#FFFFFF" name={rosterConfirmed ? "check-circle" : "account-multiple-check-outline"} size={24} />
-              <Text style={styles.rosterConfirmButtonText}>{rosterConfirmed ? "今日球員已確認" : "確認今日球員"}</Text>
+              <Text style={styles.rosterConfirmButtonText}>
+                {rosterConfirmed ? "今日球員已確認" : hasMinimumRosterSize ? "確認今日球員" : `至少 2 位已報到（目前 ${checkedInPlayers.length} 位）`}
+              </Text>
             </Pressable>
 
             <View style={styles.ruleCard}>
@@ -679,6 +697,9 @@ const styles = StyleSheet.create({
   },
   rosterConfirmButtonDone: {
     backgroundColor: "#167A5A",
+  },
+  rosterConfirmButtonPending: {
+    backgroundColor: "#7C9490",
   },
   rosterConfirmButtonText: {
     color: "#FFFFFF",

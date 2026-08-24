@@ -40,6 +40,10 @@ describe("主要操作入口繫結", () => {
     expect(groupingSource).toContain("prepareGroupingPlayers(checkedInPlayers");
     expect(groupingSource).toContain("createSmartGroups(prepared.inputPlayers, 0)");
     expect(groupingSource).toContain('testID={`rest-${player.id}`}');
+    expect(groupingSource).toContain("const hasMinimumRosterSize = checkedInPlayers.length >= 2;");
+    expect(groupingSource).toContain("if (!hasMinimumRosterSize)");
+    expect(groupingSource).toContain("disabled={rosterConfirmed || !hasMinimumRosterSize}");
+    expect(groupingSource).toContain("至少需要 2 位球友已報到");
   });
 
   it("輪轉排程頁具備下一輪、完整排程與重新產生操作", () => {
