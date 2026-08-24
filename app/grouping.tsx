@@ -91,11 +91,12 @@ export default function GroupingScreen() {
   const checkedInPlayers = useMemo(() => todayPlayers.filter((player) => checkedInPlayerIds.includes(player.id)), [checkedInPlayerIds, todayPlayers]);
   const restingPlayer = useMemo(() => checkedInPlayers.find((player) => player.id === restingPlayerId) ?? null, [checkedInPlayers, restingPlayerId]);
   const hasMinimumRosterSize = checkedInPlayers.length >= 2;
+  const isRosterConfirmed = rosterConfirmed && hasMinimumRosterSize;
   const isUnderCapacity = checkedInPlayers.length < 12;
   const isOddPlayerCount = checkedInPlayers.length % 2 !== 0;
 
   const handleSmartGrouping = () => {
-    if (!rosterConfirmed) {
+    if (!isRosterConfirmed) {
       setNotice("請先確認今日球員名單，再開始智慧分組。");
       return;
     }
@@ -205,13 +206,13 @@ export default function GroupingScreen() {
                   <Pressable
                     accessibilityLabel={`${player.name}${checkedInPlayerIds.includes(player.id) ? "已報到" : "報到"}`}
                     accessibilityRole="button"
-                    disabled={rosterConfirmed || checkedInPlayerIds.includes(player.id)}
+                    disabled={isRosterConfirmed || checkedInPlayerIds.includes(player.id)}
                     onPress={() => handleCheckIn(player)}
                     style={({ pressed }) => [
                       styles.checkInButton,
                       checkedInPlayerIds.includes(player.id) && styles.checkInButtonDone,
-                      rosterConfirmed && styles.checkInButtonLocked,
-                      pressed && !checkedInPlayerIds.includes(player.id) && !rosterConfirmed && styles.buttonPressed,
+                      isRosterConfirmed && styles.checkInButtonLocked,
+                      pressed && !checkedInPlayerIds.includes(player.id) && !isRosterConfirmed && styles.buttonPressed,
                     ]}
                     testID={`checkin-${player.id}`}
                   >
@@ -228,7 +229,7 @@ export default function GroupingScreen() {
               <Text style={styles.rosterSummaryTitle}>總參加人數：{todayPlayers.length} 位</Text>
               <Text style={styles.rosterSummaryText}>本輪已報到：{checkedInPlayers.length} 位</Text>
               <Text style={styles.rosterSummaryText}>
-                {rosterConfirmed
+                {isRosterConfirmed
                   ? "名單已確認，可開始分組。"
                   : hasMinimumRosterSize
                     ? "請逐位點選「報到」，再確認今日球員。"
@@ -236,7 +237,7 @@ export default function GroupingScreen() {
               </Text>
             </View>
 
-            {rosterConfirmed && isOddPlayerCount ? (
+            {isRosterConfirmed && isOddPlayerCount ? (
               <View style={styles.restSelectionCard}>
                 <Text style={styles.restSelectionTitle}>目前 {checkedInPlayers.length} 人，請選 1 位本輪輪休</Text>
                 <Text style={styles.restSelectionDescription}>所有球友都保留在今日名單；輪休者不會送入本次兩組等量分組。</Text>
@@ -269,19 +270,19 @@ export default function GroupingScreen() {
             <Pressable
               accessibilityLabel="確認今日球員"
               accessibilityRole="button"
-              disabled={rosterConfirmed || !hasMinimumRosterSize}
+              disabled={isRosterConfirmed || !hasMinimumRosterSize}
               onPress={handleConfirmRoster}
               style={({ pressed }) => [
                 styles.rosterConfirmButton,
-                rosterConfirmed && styles.rosterConfirmButtonDone,
-                !rosterConfirmed && !hasMinimumRosterSize && styles.rosterConfirmButtonPending,
-                pressed && !rosterConfirmed && hasMinimumRosterSize && styles.buttonPressed,
+                isRosterConfirmed && styles.rosterConfirmButtonDone,
+                !isRosterConfirmed && !hasMinimumRosterSize && styles.rosterConfirmButtonPending,
+                pressed && !isRosterConfirmed && hasMinimumRosterSize && styles.buttonPressed,
               ]}
               testID="confirm-roster-button"
             >
-              <MaterialCommunityIcons color="#FFFFFF" name={rosterConfirmed ? "check-circle" : "account-multiple-check-outline"} size={24} />
+              <MaterialCommunityIcons color="#FFFFFF" name={isRosterConfirmed ? "check-circle" : "account-multiple-check-outline"} size={24} />
               <Text style={styles.rosterConfirmButtonText}>
-                {rosterConfirmed ? "今日球員已確認" : hasMinimumRosterSize ? "確認今日球員" : `至少 2 位已報到（目前 ${checkedInPlayers.length} 位）`}
+                {isRosterConfirmed ? "今日球員已確認" : hasMinimumRosterSize ? "確認今日球員" : `至少 2 位已報到（目前 ${checkedInPlayers.length} 位）`}
               </Text>
             </Pressable>
 
@@ -297,11 +298,11 @@ export default function GroupingScreen() {
               accessibilityLabel="開始智慧分組"
               accessibilityRole="button"
               onPress={handleSmartGrouping}
-              style={({ pressed }) => [styles.primaryButton, !rosterConfirmed && styles.primaryButtonPending, pressed && styles.buttonPressed]}
+              style={({ pressed }) => [styles.primaryButton, !isRosterConfirmed && styles.primaryButtonPending, pressed && styles.buttonPressed]}
               testID="smart-grouping-button"
             >
               <MaterialCommunityIcons color="#FFFFFF" name="auto-fix" size={24} />
-              <Text style={styles.primaryButtonText}>{rosterConfirmed ? "智慧分組" : "確認名單後智慧分組"}</Text>
+              <Text style={styles.primaryButtonText}>{isRosterConfirmed ? "智慧分組" : "確認名單後智慧分組"}</Text>
             </Pressable>
           </>
         ) : (

@@ -101,6 +101,31 @@ describe("V0.2 現場作業狀態", () => {
     expect(restored.restingPlayerId).toBeNull();
   });
 
+  it("還原空白或僅一位已報到的舊活動時，會撤銷不合法的名單確認與後續進度", () => {
+    const player = existingPlayer();
+    const emptyRestored = restoreActivitySession({
+      rosterConfirmed: true,
+      groupingConfirmed: true,
+      completedRoundNumbers: [1, 2],
+      workflowStarted: true,
+    });
+    const onePlayerRestored = restoreActivitySession({
+      todayPlayers: [player],
+      checkedInPlayerIds: [player.id],
+      rosterConfirmed: true,
+      groupingConfirmed: true,
+      completedRoundNumbers: [1],
+      restingPlayerId: player.id,
+    });
+
+    [emptyRestored, onePlayerRestored].forEach((restored) => {
+      expect(restored.rosterConfirmed).toBe(false);
+      expect(restored.groupingConfirmed).toBe(false);
+      expect(restored.completedRoundNumbers).toEqual([]);
+      expect(restored.restingPlayerId).toBeNull();
+    });
+  });
+
   it("正式活動由十二人加入第十三人後，可輪休、完成四輪，並在結束時選擇保留或刪除本次新增球友", () => {
     const initial = createInitialActivitySession();
     const players: Player[] = [];

@@ -62,6 +62,28 @@ function isOfficialPlayer(value: unknown): value is Player {
     && typeof player.previousGroup === "string";
 }
 
+/** 名單確認至少需要兩位正式球友已報到；不足時不可保留分組或輪轉進度。 */
+function normalizeRosterConfirmation(session: ActivitySessionState): ActivitySessionState {
+  const validTodayPlayerIds = new Set(session.todayPlayers.map((player) => player.id));
+  const checkedInPlayerIds = session.checkedInPlayerIds.filter((id) => validTodayPlayerIds.has(id));
+  const hasMinimumRosterSize = checkedInPlayerIds.length >= 2;
+
+  if (hasMinimumRosterSize) {
+    return checkedInPlayerIds.length === session.checkedInPlayerIds.length
+      ? session
+      : { ...session, checkedInPlayerIds };
+  }
+
+  return {
+    ...session,
+    checkedInPlayerIds,
+    rosterConfirmed: false,
+    groupingConfirmed: false,
+    completedRoundNumbers: [],
+    restingPlayerId: null,
+  };
+}
+
 /** 僅還原正式真實玩家資料；即使儲存內容被污染，也會捨棄示範 NPC。 */
 export function restoreActivitySession(value: unknown): ActivitySessionState {
   if (!value || typeof value !== "object") {
@@ -78,7 +100,7 @@ export function restoreActivitySession(value: unknown): ActivitySessionState {
     ? stored.completedActivitySummary as CompletedActivitySummary
     : null;
 
-  return {
+  return normalizeRosterConfirmation({
     ...createInitialActivitySession(todayPlayers, savedPlayers),
     checkedInPlayerIds,
     newPlayerThisSessionIds,
@@ -88,7 +110,7 @@ export function restoreActivitySession(value: unknown): ActivitySessionState {
     workflowStarted: stored.workflowStarted === true,
     restingPlayerId: typeof stored.restingPlayerId === "string" && validTodayPlayerIds.has(stored.restingPlayerId) ? stored.restingPlayerId : null,
     completedActivitySummary,
-  };
+  });
 }
 
 export function createGuestPlayer(existingPlayers: Player[], details: NewPlayerDetails): Player {
@@ -204,6 +226,12 @@ export function ActivitySessionProvider({ children }: PropsWithChildren) {
     });
   }, [isSessionRestored, session]);
 
+  useEffect(() => {
+    if (isSessionRestored) {
+      setSession((current) => normalizeRosterConfirmation(current));
+    }
+  }, [isSessionRestored]);
+
   const beginCheckIn = useCallback(() => {
     setSession((current) => ({ ...current, workflowStarted: true, completedActivitySummary: null }));
   }, []);
@@ -257,7 +285,13 @@ export function ActivitySessionProvider({ children }: PropsWithChildren) {
   }, []);
 
   const confirmRoster = useCallback(() => {
-    setSession((current) => ({ ...current, rosterConfirmed: true, workflowStarted: true }));
+    setSession((current) => {
+      const normalized = normalizeRosterConfirmation(current);
+      if (normalized.checkedInPlayerIds.length < 2) {
+        return normalized;
+      }
+      return { ...normalized, rosterConfirmed: true, workflowStarted: true };
+    });
   }, []);
 
   const clearGroupingConfirmation = useCallback(() => {

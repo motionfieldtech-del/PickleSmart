@@ -41,8 +41,9 @@ describe("主要操作入口繫結", () => {
     expect(groupingSource).toContain("createSmartGroups(prepared.inputPlayers, 0)");
     expect(groupingSource).toContain('testID={`rest-${player.id}`}');
     expect(groupingSource).toContain("const hasMinimumRosterSize = checkedInPlayers.length >= 2;");
+    expect(groupingSource).toContain("const isRosterConfirmed = rosterConfirmed && hasMinimumRosterSize;");
     expect(groupingSource).toContain("if (!hasMinimumRosterSize)");
-    expect(groupingSource).toContain("disabled={rosterConfirmed || !hasMinimumRosterSize}");
+    expect(groupingSource).toContain("disabled={isRosterConfirmed || !hasMinimumRosterSize}");
     expect(groupingSource).toContain("至少需要 2 位球友已報到");
   });
 
