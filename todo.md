@@ -168,3 +168,38 @@
 - [x] 名單確認門檻：驗證 2 位以上已報到可正常確認、分組與輪轉
 - [x] 名單確認狀態除錯：修正名單清空或還原後仍保留「已確認」的狀態不一致
 - [x] 名單確認狀態除錯：驗證 0／1／2 位已報到、下一場活動與分組流程一致性
+- [x] Supabase 規劃：唯讀盤點目前球友、活動、報到、分組與輪轉資料的儲存方式
+- [x] Supabase 規劃：檢查 SDK、環境變數、Git 忽略規則與密鑰外洩風險
+- [x] Supabase 規劃：提出 MVP 最小資料表、關聯、欄位與資料遷移範圍
+- [x] Supabase 規劃：提出安全 API 分層、環境變數與部署建議，待使用者確認後才實作
+- [x] Supabase Schema 審核：定義 5 張 PostgreSQL Table 的完整欄位、PK、FK、約束與索引
+- [x] Supabase Schema 審核：定義 Email／密碼主持人登入下的 RLS Policy
+- [x] Supabase Schema 審核：定義智慧分組與四輪輪轉 JSONB 快照格式
+- [x] Supabase Schema 審核：定義 AsyncStorage 遷移對照、前端修改檔案與讀寫流程
+- [x] Supabase Schema 審核：交付完整規格，等待使用者確認後才建立 migration
+- [x] Supabase Schema 修正：核對 13 人先輪休 1 人、再以 12 人執行 createSmartGroups 的實際流程
+- [x] Supabase Schema 修正：明確區分 grouping 總參加者、分組輸入者與輪休者
+- [x] Supabase Schema 修正：加入 8–13 人各輪上場／輪休數量與輪休輪替的 SQL 完整性檢查
+- [x] Supabase Schema 修正：驗證 8、9、10、11、12、13 人排程及 13 人下一輪重新加入
+- [x] Supabase Schema 修正：交付修改前後差異與最終 CHECK，等待再次確認
+- [x] Supabase Migration Preflight：檢查 grouping_snapshots 最終欄位、集合關係與 CHECK
+- [x] Supabase Migration Preflight：檢查 rotation_schedules 的 8–13 人逐輪 JSONB 完整性
+- [x] Supabase Migration Preflight：檢查五張 Table 的 RLS、權限與受控 RPC
+- [x] Supabase Migration Preflight：檢查 DDL／FK／FUNCTION／RPC 建立順序與重複執行風險
+- [x] Supabase Migration Preflight：掃描 destructive operation，確認不會修改 App 與既有本機資料
+- [x] Supabase Migration Preflight：輸出 PASS／FAIL 與是否可執行 migration 的明確判定
+- [ ] Supabase Blocker 修正：撤銷 4 個內部 helper／validator Function 的公開 EXECUTE
+- [ ] Supabase Blocker 修正：將 2 個 SECURITY DEFINER RPC 設為空 search_path 並確認完整 schema reference
+- [ ] Supabase Blocker 修正：必要 JSONB 欄位缺漏、null、型別錯誤與非陣列一律拒絕
+- [ ] Supabase Migration：建立正式 timestamp migration，不含 DROP／TRUNCATE／DELETE FROM
+- [ ] Supabase Runtime：本機隔離 PostgreSQL 建立 5 Table、PK／FK／CHECK／Index
+- [ ] Supabase Runtime：驗證 anon、未登入、跨主持人、直接 DELETE 與 15 個 RLS Policy
+- [ ] Supabase Runtime：驗證 2 個 RPC 的 owner 隔離、保留／刪除與歷史保護
+- [ ] Supabase Runtime：驗證 Demo NPC 不進入正式資料與 8–13 人六種四輪排程
+- [ ] Supabase Runtime：彙整所有測試、剩餘 Blocker 與最終 Preflight 判定
+
+- [x] 整理目前 PickleSmart MVP 的 Expo 開啟與預覽路徑，驗證 Metro／Web／Expo manifest，不修改核心功能
+
+- [x] 唯讀盤點 MVP 是否遺漏歷史球友名單保存、查看與重新加入活動流程
+
+- [ ] 修正正式活動輪轉頁未顯示輪轉名單的阻礙性 Bug，維持既有分組與輪轉規則
