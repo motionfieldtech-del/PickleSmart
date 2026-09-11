@@ -203,3 +203,7 @@
 - [x] 唯讀盤點 MVP 是否遺漏歷史球友名單保存、查看與重新加入活動流程
 
 - [ ] 修正正式活動輪轉頁未顯示輪轉名單的阻礙性 Bug，維持既有分組與輪轉規則
+
+- [x] 唯讀比對 Manus 工作區與 GitHub motionfieldtech-del/PickleSmart main branch 的完整 App 原始碼、設定、測試與 Supabase 檔案
+
+- [ ] 新增 RPE 6–20 到 ActivityLoadLevel L1–L5 的集中式 domain logic 與邊界測試，不修改既有分組、輪轉或 production Supabase
