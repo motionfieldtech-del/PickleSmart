@@ -101,6 +101,27 @@ describe("V0.2 現場作業狀態", () => {
     expect(restored.restingPlayerId).toBeNull();
   });
 
+  it("還原活動資料時會保留原始 RPE 並重新推導正確的 L1–L5", () => {
+    const player = { ...existingPlayer(), rpe: 15, activityLoadLevel: "L1" as const };
+    const restored = restoreActivitySession({ todayPlayers: [player], checkedInPlayerIds: [player.id] });
+
+    expect(restored.todayPlayers[0]).toEqual(expect.objectContaining({ rpe: 15, activityLoadLevel: "L4" }));
+  });
+
+  it("結束活動保留球友時不把本次活動 RPE 帶入下一場球友資料庫", () => {
+    const player = { ...existingPlayer(), rpe: 12, activityLoadLevel: "L3" as const };
+    const settled = settleCompletedActivity({
+      ...createInitialActivitySession([], []),
+      todayPlayers: [player],
+      newPlayerThisSessionIds: [player.id],
+      checkedInPlayerIds: [player.id],
+      groupingConfirmed: true,
+    }, "keep");
+
+    expect(settled.savedPlayers[0]).not.toHaveProperty("rpe");
+    expect(settled.savedPlayers[0]).not.toHaveProperty("activityLoadLevel");
+  });
+
   it("還原空白或僅一位已報到的舊活動時，會撤銷不合法的名單確認與後續進度", () => {
     const player = existingPlayer();
     const emptyRestored = restoreActivitySession({

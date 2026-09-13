@@ -5,6 +5,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-nati
 
 import { ScreenContainer } from "@/components/screen-container";
 import { useActivitySession } from "@/lib/activity-session";
+import { getActivityLoadLabel } from "@/lib/activity-load";
 import { createSmartGroups, type GroupingResult, type Player, type SmartGroup } from "@/lib/grouping";
 import { prepareGroupingPlayers } from "@/lib/grouping-preparation";
 
@@ -18,20 +19,65 @@ function PlayerCard({ player, compact = false, status = player.status }: { playe
       </View>
       <View style={styles.playerInfo}>
         <Text style={styles.playerName}>{player.name}</Text>
-        <View style={styles.playerTags}>
-          <View style={styles.skillTag}>
-            <MaterialCommunityIcons color="#9B6200" name="star" size={15} />
-            <Text style={styles.skillTagText}>{player.skillLevel.toFixed(1)} 級</Text>
+          <View style={styles.playerTags}>
+            <View style={styles.skillTag}>
+              <MaterialCommunityIcons color="#9B6200" name="star" size={15} />
+              <Text style={styles.skillTagText}>{player.skillLevel.toFixed(1)} 級</Text>
+            </View>
+            <View style={styles.genderTag}>
+              <Text style={styles.genderTagText}>{player.gender}</Text>
+            </View>
+            {player.rpe !== undefined && player.activityLoadLevel ? (
+              <View style={styles.loadTag}>
+                <Text style={styles.loadTagText}>RPE {player.rpe} · {player.activityLoadLevel}</Text>
+              </View>
+            ) : null}
           </View>
-          <View style={styles.genderTag}>
-            <Text style={styles.genderTagText}>{player.gender}</Text>
-          </View>
-        </View>
       </View>
       <View style={[styles.checkInTag, status === "未報到" && styles.checkInTagPending]}>
         <MaterialCommunityIcons color={status === "已報到" ? "#167A5A" : "#856727"} name={status === "已報到" ? "check-circle" : "clock-outline"} size={17} />
         <Text style={[styles.checkInTagText, status === "未報到" && styles.checkInTagTextPending]}>{status}</Text>
       </View>
+    </View>
+  );
+}
+
+function RpeSelector({ player, disabled, onSelect }: { player: Player; disabled: boolean; onSelect: (rpe: number) => void }) {
+  return (
+    <View style={styles.rpeCard}>
+      <View style={styles.rpeHeader}>
+        <Text style={styles.rpeTitle}>自覺用力程度（RPE）</Text>
+        <Text style={styles.rpeValue}>
+          {player.rpe === undefined ? "尚未填寫" : `RPE：${player.rpe}`}
+        </Text>
+      </View>
+      <View style={styles.rpeOptions}>
+        {Array.from({ length: 15 }, (_, index) => index + 6).map((rpe) => (
+          <Pressable
+            accessibilityLabel={`${player.name} RPE ${rpe}`}
+            accessibilityRole="button"
+            disabled={disabled}
+            key={rpe}
+            onPress={() => onSelect(rpe)}
+            style={({ pressed }) => [
+              styles.rpeOption,
+              player.rpe === rpe && styles.rpeOptionSelected,
+              disabled && styles.rpeOptionDisabled,
+              pressed && !disabled && styles.buttonPressed,
+            ]}
+            testID={`rpe-${player.id}-${rpe}`}
+          >
+            <Text style={[styles.rpeOptionText, player.rpe === rpe && styles.rpeOptionTextSelected]}>{rpe}</Text>
+          </Pressable>
+        ))}
+      </View>
+      {player.rpe !== undefined && player.activityLoadLevel ? (
+        <Text style={styles.rpeLoadText}>
+          活動負荷：{player.activityLoadLevel}｜{getActivityLoadLabel(player.activityLoadLevel)}
+        </Text>
+      ) : (
+        <Text style={styles.rpeHint}>選擇 6–20，系統會自動判定活動負荷。</Text>
+      )}
     </View>
   );
 }
@@ -74,6 +120,7 @@ export default function GroupingScreen() {
   const {
     checkedInPlayerIds,
     checkInPlayer,
+    setPlayerRpe,
     todayPlayers,
     rosterConfirmed,
     confirmRoster,
@@ -203,6 +250,7 @@ export default function GroupingScreen() {
               {todayPlayers.map((player) => (
                 <View key={player.id} style={styles.checkInRow}>
                   <PlayerCard player={player} status={checkedInPlayerIds.includes(player.id) ? "已報到" : "未報到"} />
+                  <RpeSelector player={player} disabled={isRosterConfirmed} onSelect={(rpe) => setPlayerRpe(player.id, rpe)} />
                   <Pressable
                     accessibilityLabel={`${player.name}${checkedInPlayerIds.includes(player.id) ? "已報到" : "報到"}`}
                     accessibilityRole="button"
@@ -563,6 +611,18 @@ const styles = StyleSheet.create({
   checkInTagTextPending: {
     color: "#856727",
   },
+  loadTag: {
+    backgroundColor: "#E5F2F0",
+    borderRadius: 8,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+  },
+  loadTagText: {
+    color: "#0F766E",
+    fontSize: 12,
+    fontWeight: "800",
+    lineHeight: 17,
+  },
   checkInRow: {
     backgroundColor: "#FFFFFF",
     borderBottomColor: "#E5EEEA",
@@ -599,6 +659,77 @@ const styles = StyleSheet.create({
   },
   checkInButtonTextDone: {
     color: "#167A5A",
+  },
+  rpeCard: {
+    backgroundColor: "#F7FBFA",
+    borderColor: "#D7E5E0",
+    borderRadius: 14,
+    borderWidth: 1,
+    gap: 8,
+    marginHorizontal: 14,
+    padding: 12,
+  },
+  rpeHeader: {
+    alignItems: "center",
+    flexDirection: "row",
+    justifyContent: "space-between",
+  },
+  rpeTitle: {
+    color: "#315D55",
+    flex: 1,
+    fontSize: 15,
+    fontWeight: "800",
+    lineHeight: 21,
+  },
+  rpeValue: {
+    color: "#0F766E",
+    fontSize: 15,
+    fontWeight: "800",
+    lineHeight: 21,
+  },
+  rpeOptions: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6,
+  },
+  rpeOption: {
+    alignItems: "center",
+    backgroundColor: "#FFFFFF",
+    borderColor: "#A8CEC4",
+    borderRadius: 9,
+    borderWidth: 1,
+    height: 42,
+    justifyContent: "center",
+    minWidth: 42,
+    paddingHorizontal: 8,
+  },
+  rpeOptionSelected: {
+    backgroundColor: "#0F766E",
+    borderColor: "#0F766E",
+  },
+  rpeOptionDisabled: {
+    opacity: 0.55,
+  },
+  rpeOptionText: {
+    color: "#315D55",
+    fontSize: 16,
+    fontWeight: "800",
+    lineHeight: 21,
+  },
+  rpeOptionTextSelected: {
+    color: "#FFFFFF",
+  },
+  rpeLoadText: {
+    color: "#167A5A",
+    fontSize: 15,
+    fontWeight: "800",
+    lineHeight: 21,
+  },
+  rpeHint: {
+    color: "#5D716D",
+    fontSize: 13,
+    fontWeight: "600",
+    lineHeight: 18,
   },
   rosterSummaryCard: {
     backgroundColor: "#EAF5F1",

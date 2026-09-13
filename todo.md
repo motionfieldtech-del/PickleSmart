@@ -207,3 +207,7 @@
 - [x] 唯讀比對 Manus 工作區與 GitHub motionfieldtech-del/PickleSmart main branch 的完整 App 原始碼、設定、測試與 Supabase 檔案
 
 - [ ] 新增 RPE 6–20 到 ActivityLoadLevel L1–L5 的集中式 domain logic 與邊界測試，不修改既有分組、輪轉或 production Supabase
+
+- [x] 建立目前已通過測試版本的 Web 實機測試預覽，核對 GitHub main、網址與資料儲存方式，不發布行動版或修改 Supabase
+
+- [x] 依 pasted_content_3.txt 實作 RPE 輸入＋L1–L5 活動負荷顯示，以 02bfe27 為基準且不修改 AFS、分組、輪轉或 Production Supabase

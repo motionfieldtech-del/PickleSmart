@@ -45,6 +45,11 @@ describe("主要操作入口繫結", () => {
     expect(groupingSource).toContain("if (!hasMinimumRosterSize)");
     expect(groupingSource).toContain("disabled={isRosterConfirmed || !hasMinimumRosterSize}");
     expect(groupingSource).toContain("至少需要 2 位球友已報到");
+    expect(groupingSource).toContain("自覺用力程度（RPE）");
+    expect(groupingSource).toContain("Array.from({ length: 15 }, (_, index) => index + 6)");
+    expect(groupingSource).toContain('testID={`rpe-${player.id}-${rpe}`}');
+    expect(groupingSource).toContain("活動負荷：{player.activityLoadLevel}");
+    expect(groupingSource).toContain("尚未填寫");
   });
 
   it("輪轉排程頁具備下一輪、完整排程與重新產生操作", () => {

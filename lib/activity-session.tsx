@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type PropsWithChildren } from "react";
 
+import { classifyActivityLoad } from "./activity-load";
 import type { Player } from "./grouping";
 
 export type NewPlayerDetails = Pick<Player, "name" | "skillLevel" | "gender">;
@@ -62,6 +63,20 @@ function isOfficialPlayer(value: unknown): value is Player {
     && typeof player.previousGroup === "string";
 }
 
+function normalizePlayerActivityLoad(player: Player): Player {
+  if (typeof player.rpe === "number" && Number.isInteger(player.rpe) && player.rpe >= 6 && player.rpe <= 20) {
+    return { ...player, rpe: player.rpe, activityLoadLevel: classifyActivityLoad(player.rpe).loadLevel };
+  }
+
+  const { rpe: _rpe, activityLoadLevel: _activityLoadLevel, ...withoutActivityLoad } = player;
+  return withoutActivityLoad;
+}
+
+function stripPlayerActivityLoad(player: Player): Player {
+  const { rpe: _rpe, activityLoadLevel: _activityLoadLevel, ...withoutActivityLoad } = player;
+  return withoutActivityLoad;
+}
+
 /** 名單確認至少需要兩位正式球友已報到；不足時不可保留分組或輪轉進度。 */
 function normalizeRosterConfirmation(session: ActivitySessionState): ActivitySessionState {
   const validTodayPlayerIds = new Set(session.todayPlayers.map((player) => player.id));
@@ -90,8 +105,12 @@ export function restoreActivitySession(value: unknown): ActivitySessionState {
     return createInitialActivitySession();
   }
   const stored = value as Partial<ActivitySessionState>;
-  const savedPlayers = Array.isArray(stored.savedPlayers) ? stored.savedPlayers.filter(isOfficialPlayer) : [];
-  const todayPlayers = Array.isArray(stored.todayPlayers) ? stored.todayPlayers.filter(isOfficialPlayer) : [];
+  const savedPlayers = Array.isArray(stored.savedPlayers)
+    ? stored.savedPlayers.filter(isOfficialPlayer).map(stripPlayerActivityLoad)
+    : [];
+  const todayPlayers = Array.isArray(stored.todayPlayers)
+    ? stored.todayPlayers.filter(isOfficialPlayer).map(normalizePlayerActivityLoad)
+    : [];
   const validTodayPlayerIds = new Set(todayPlayers.map((player) => player.id));
   const checkedInPlayerIds = Array.isArray(stored.checkedInPlayerIds) ? stored.checkedInPlayerIds.filter((id): id is string => typeof id === "string" && validTodayPlayerIds.has(id)) : [];
   const newPlayerThisSessionIds = Array.isArray(stored.newPlayerThisSessionIds) ? stored.newPlayerThisSessionIds.filter((id): id is string => typeof id === "string" && validTodayPlayerIds.has(id)) : [];
@@ -147,7 +166,7 @@ export function getNewPlayersThisSession(session: ActivitySessionState) {
 
 function mergeSavedPlayers(existingPlayers: Player[], playersToKeep: Player[]) {
   const existingIds = new Set(existingPlayers.map((player) => player.id));
-  return [...existingPlayers, ...playersToKeep.filter((player) => !existingIds.has(player.id))];
+  return [...existingPlayers, ...playersToKeep.filter((player) => !existingIds.has(player.id)).map(stripPlayerActivityLoad)];
 }
 
 /**
@@ -178,6 +197,7 @@ type ActivitySessionContextValue = ActivitySessionState & {
   beginCheckIn: () => void;
   addGuestPlayer: (details: NewPlayerDetails) => boolean;
   addSavedPlayerToActivity: (playerId: string) => boolean;
+  setPlayerRpe: (playerId: string, rpe: number) => boolean;
   checkInPlayer: (playerId: string) => void;
   confirmRoster: () => void;
   clearGroupingConfirmation: () => void;
@@ -276,6 +296,22 @@ export function ActivitySessionProvider({ children }: PropsWithChildren) {
     return true;
   }, [session.rosterConfirmed, session.savedPlayers, session.todayPlayers]);
 
+  const setPlayerRpe = useCallback((playerId: string, rpe: number) => {
+    if (!Number.isInteger(rpe) || rpe < 6 || rpe > 20) {
+      return false;
+    }
+
+    setSession((current) => ({
+      ...current,
+      todayPlayers: current.todayPlayers.map((player) =>
+        player.id === playerId ? { ...player, rpe, activityLoadLevel: classifyActivityLoad(rpe).loadLevel } : player,
+      ),
+      workflowStarted: true,
+      completedActivitySummary: null,
+    }));
+    return true;
+  }, []);
+
   const checkInPlayer = useCallback((playerId: string) => {
     setSession((current) => ({
       ...current,
@@ -340,6 +376,7 @@ export function ActivitySessionProvider({ children }: PropsWithChildren) {
       beginCheckIn,
       addGuestPlayer,
       addSavedPlayerToActivity,
+      setPlayerRpe,
       checkInPlayer,
       confirmRoster,
       clearGroupingConfirmation,
@@ -351,7 +388,7 @@ export function ActivitySessionProvider({ children }: PropsWithChildren) {
       clearCompletedActivitySummary,
       resetWorkflow,
     }),
-    [addGuestPlayer, addSavedPlayerToActivity, beginCheckIn, checkInPlayer, clearCompletedActivitySummary, clearGroupingConfirmation, clearRoundProgress, completeActivity, confirmGrouping, confirmRoster, confirmRoundComplete, newPlayersThisSession, resetWorkflow, selectRestingPlayer, session],
+    [addGuestPlayer, addSavedPlayerToActivity, beginCheckIn, checkInPlayer, clearCompletedActivitySummary, clearGroupingConfirmation, clearRoundProgress, completeActivity, confirmGrouping, confirmRoster, confirmRoundComplete, newPlayersThisSession, resetWorkflow, selectRestingPlayer, session, setPlayerRpe],
   );
 
   return <ActivitySessionContext.Provider value={value}>{children}</ActivitySessionContext.Provider>;

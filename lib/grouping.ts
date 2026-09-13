@@ -1,5 +1,7 @@
 export type Gender = "女" | "男";
 
+import type { ActivityLoadLevel } from "./activity-load";
+
 export type Player = {
   id: string;
   name: string;
@@ -7,6 +9,10 @@ export type Player = {
   gender: Gender;
   status: "已報到";
   previousGroup: "A" | "B";
+  /** Optional raw Borg-style RPE entered for the current activity. */
+  rpe?: number;
+  /** Derived PickleSmart activity-load classification; never entered directly by users. */
+  activityLoadLevel?: ActivityLoadLevel;
 };
 
 export type SmartGroup = {
