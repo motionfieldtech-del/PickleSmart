@@ -211,3 +211,11 @@
 - [x] 建立目前已通過測試版本的 Web 實機測試預覽，核對 GitHub main、網址與資料儲存方式，不發布行動版或修改 Supabase
 
 - [x] 依 pasted_content_3.txt 實作 RPE 輸入＋L1–L5 活動負荷顯示，以 02bfe27 為基準且不修改 AFS、分組、輪轉或 Production Supabase
+
+- [x] 唯讀確認 Web MVP 驗收基準版 commit、工作樹與 GitHub main 同步狀態，不開始 Supabase 雲端同步
+
+- [x] 只同步驗收 commit 6414f515 至 motionfieldtech-del/PickleSmart main，排除本機 todo.md，不開始 Supabase 雲端同步
+
+- [x] 唯讀審核 GitHub main 6414f515 的 Supabase 五表 migration、RLS、8–13／8–16 規則與 AsyncStorage/localStorage 狀態
+
+- [x] 唯讀模擬現有 grouping／rotation 在 8–16 人四輪規格下的 P0–P3 與 Global Validation，產出報告且不修改程式或資料
