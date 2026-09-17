@@ -107,7 +107,7 @@ export default function RotationScreen() {
   const [notice, setNotice] = useState("輪轉排程會使用今日正式活動中本輪上場的球友。");
 
   const checkedInPlayers = useMemo(() => todayPlayers.filter((player) => checkedInPlayerIds.includes(player.id)), [checkedInPlayerIds, todayPlayers]);
-  const isRotationReady = checkedInPlayers.length >= 8 && checkedInPlayers.length <= 13;
+  const isRotationReady = checkedInPlayers.length >= 8 && checkedInPlayers.length <= 16;
   const schedule = useMemo(() => {
     if (!isRotationReady) {
       return null;
@@ -254,7 +254,7 @@ export default function RotationScreen() {
         <View style={styles.strategyNote}>
           <MaterialCommunityIcons color="#0F766E" name="information-outline" size={22} />
           <Text style={styles.strategyNoteText}>
-            8 位以上即可啟動智慧輪轉；依實際人數安排 2 或 3 面球場與輪休，上一輪輪休者會在下一輪重新加入。
+            8 至 16 位即可啟動智慧輪轉；依實際人數安排 2 或 3 面球場與輪休，上一輪輪休者會在下一輪重新加入。
           </Text>
         </View>
 
@@ -268,7 +268,7 @@ export default function RotationScreen() {
         {!isRotationReady ? (
           <View style={styles.workflowWarning} testID="rotation-roster-warning">
             <MaterialCommunityIcons color="#9B6200" name="alert-circle-outline" size={22} />
-            <Text style={styles.workflowWarningText}>目前總參加 {todayPlayers.length} 位、已報到 {checkedInPlayers.length} 位。智慧輪轉需要 8 至 13 位已報到球友。</Text>
+            <Text style={styles.workflowWarningText}>目前總參加 {todayPlayers.length} 位、已報到 {checkedInPlayers.length} 位。智慧輪轉需要 8 至 16 位已報到球友。</Text>
           </View>
         ) : null}
 
@@ -283,7 +283,7 @@ export default function RotationScreen() {
           <View style={styles.metricTextGroup}>
             <Text style={styles.metricTitle}>示範排程摘要</Text>
             <Text style={styles.metricDescription}>
-              {schedule ? `重複同場搭配 ${schedule.repeatPartnerCount} 次；每位球員至少輪換 ${schedule.minimumCourtVariety} 面球場。` : "完成 8 位以上正式報到名單後，將顯示四輪智慧輪轉摘要。"}
+              {schedule ? `重複同場搭配 ${schedule.repeatPartnerCount} 次；每位球員至少輪換 ${schedule.minimumCourtVariety} 面球場。` : "完成 8 至 16 位正式報到名單後，將顯示四輪智慧輪轉摘要。"}
             </Text>
           </View>
         </View>

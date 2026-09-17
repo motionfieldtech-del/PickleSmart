@@ -51,3 +51,32 @@ describe("十至十三人分組資料流", () => {
     }
   });
 });
+
+describe("十四至十六人自動輪休分組", () => {
+  it.each([
+    { totalPlayers: 14, expectedRestCount: 2 },
+    { totalPlayers: 15, expectedRestCount: 3 },
+    { totalPlayers: 16, expectedRestCount: 4 },
+  ])("$totalPlayers 人時自動安排 $expectedRestCount 位輪休，12 位進入分組核心", ({ totalPlayers, expectedRestCount }) => {
+    const players = Array.from({ length: totalPlayers }, (_, index): Player => ({
+      id: `large-${index + 1}`,
+      name: `大型名單${index + 1}`,
+      skillLevel: [2.5, 3, 3.5, 4][index % 4],
+      gender: index % 2 === 0 ? "女" : "男",
+      status: "已報到",
+      previousGroup: index % 2 === 0 ? "A" : "B",
+    }));
+
+    const prepared = prepareGroupingPlayers(players);
+    const result = createSmartGroups(prepared.inputPlayers);
+    const groupedIds = result.groups.flatMap((group) => group.members.map((player) => player.id));
+
+    expect(prepared.sourcePlayers).toHaveLength(totalPlayers);
+    expect(prepared.restingPlayers).toHaveLength(expectedRestCount);
+    expect(prepared.restingPlayer?.id).toBe(players[0].id);
+    expect(prepared.inputPlayers).toHaveLength(12);
+    expect(new Set(groupedIds).size).toBe(12);
+    expect(groupedIds).not.toContain(players[0].id);
+    expect(prepared.restingPlayers.every((player) => !groupedIds.includes(player.id))).toBe(true);
+  });
+});

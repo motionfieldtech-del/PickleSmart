@@ -79,20 +79,23 @@ function getRestCount(playerCount: number) {
   if (playerCount >= 9 && playerCount <= 11) {
     return playerCount - 8;
   }
-  return playerCount === 13 ? 1 : 0;
+  if (playerCount >= 12 && playerCount <= 16) {
+    return playerCount - 12;
+  }
+  return 0;
 }
 
 /**
- * 8 至 13 人的現場智慧輪轉：8 人與 12 人全員上場；9 至 11 人使用兩面球場，
- * 13 人使用三面球場。輪休名單每輪往後輪替，確保上一輪輪休者不會連續休息。
+ * 8 至 16 人的現場智慧輪轉：8 人與 12 人全員上場；9 至 11 人使用兩面球場，
+ * 13 至 16 人使用三面球場。輪休名單每輪往後輪替，確保上一輪輪休者不會連續休息。
  */
 export function createSmartRotationSchedule(
   players: Player[],
   variation: number,
   firstRestingPlayerId?: string,
 ): RotationSchedule {
-  if (players.length < 8 || players.length > 13) {
-    throw new Error("智慧輪轉排程需要 8 至 13 位已報到球員。");
+  if (players.length < 8 || players.length > 16) {
+    throw new Error("智慧輪轉排程需要 8 至 16 位已報到球員。");
   }
 
   if (players.length === 12) {
@@ -136,7 +139,7 @@ export function createSmartRotationSchedule(
   };
 }
 
-/** 13 人模式保留既有公開介面，並改由通用的 8 至 13 人輪轉策略處理。 */
+/** 13 人模式保留既有公開介面，並改由通用的 8 至 16 人輪轉策略處理。 */
 export function createThirteenPlayerRotationSchedule(
   players: Player[],
   firstRestingPlayerId: string,

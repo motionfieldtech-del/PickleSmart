@@ -141,6 +141,8 @@ export default function GroupingScreen() {
   const isRosterConfirmed = rosterConfirmed && hasMinimumRosterSize;
   const isUnderCapacity = checkedInPlayers.length < 12;
   const isOddPlayerCount = checkedInPlayers.length % 2 !== 0;
+  const usesAutomaticMultipleRest = checkedInPlayers.length >= 14 && checkedInPlayers.length <= 16;
+  const automaticRestingPlayers = usesAutomaticMultipleRest ? checkedInPlayers.slice(0, checkedInPlayers.length - 12) : [];
 
   const handleSmartGrouping = () => {
     if (!isRosterConfirmed) {
@@ -161,8 +163,8 @@ export default function GroupingScreen() {
     setResult(createSmartGroups(prepared.inputPlayers, 0));
     setIsConfirmed(false);
     setNotice(
-      prepared.restingPlayer
-        ? `已完成 ${prepared.inputPlayers.length} 位球員的示範分組；${prepared.restingPlayer.name} 本輪輪休。`
+      prepared.restingPlayers.length > 0
+        ? `已完成 ${prepared.inputPlayers.length} 位球員的智慧分組；${prepared.restingPlayers.map((player) => player.name).join("、")} 本輪輪休。`
         : `已依球技、混合組隊與上一輪組別完成 ${prepared.inputPlayers.length} 位球員的示範分組。`,
     );
   };
@@ -285,7 +287,7 @@ export default function GroupingScreen() {
               </Text>
             </View>
 
-            {isRosterConfirmed && isOddPlayerCount ? (
+            {isRosterConfirmed && isOddPlayerCount && !usesAutomaticMultipleRest ? (
               <View style={styles.restSelectionCard}>
                 <Text style={styles.restSelectionTitle}>目前 {checkedInPlayers.length} 人，請選 1 位本輪輪休</Text>
                 <Text style={styles.restSelectionDescription}>所有球友都保留在今日名單；輪休者不會送入本次兩組等量分組。</Text>
@@ -303,6 +305,20 @@ export default function GroupingScreen() {
                         {restingPlayer?.id === player.id ? `${player.name}（輪休）` : player.name}
                       </Text>
                     </Pressable>
+                  ))}
+                </View>
+              </View>
+            ) : null}
+
+            {isRosterConfirmed && usesAutomaticMultipleRest ? (
+              <View style={styles.restSelectionCard}>
+                <Text style={styles.restSelectionTitle}>目前 {checkedInPlayers.length} 人，系統自動安排 {automaticRestingPlayers.length} 位輪休</Text>
+                <Text style={styles.restSelectionDescription}>本輪由 12 位球友進入智慧分組；輪休者仍保留在今日名單，下一輪會重新加入。</Text>
+                <View style={styles.restChoices}>
+                  {automaticRestingPlayers.map((player) => (
+                    <View key={player.id} style={[styles.restChoiceButton, styles.restChoiceButtonSelected]}>
+                      <Text style={[styles.restChoiceButtonText, styles.restChoiceButtonTextSelected]}>{player.name}（輪休）</Text>
+                    </View>
                   ))}
                 </View>
               </View>
@@ -369,12 +385,16 @@ export default function GroupingScreen() {
               <GroupCard group={group} key={group.id} />
             ))}
 
-            {restingPlayer ? (
+            {restingPlayer || usesAutomaticMultipleRest ? (
               <View style={styles.restResultCard}>
                 <MaterialCommunityIcons color="#9B6200" name="seat-outline" size={24} />
                 <View style={styles.restResultTextGroup}>
-                  <Text style={styles.restResultTitle}>本輪輪休：{restingPlayer.name}</Text>
-                  <Text style={styles.restResultDescription}>此球友仍保留在今日名單，下一次分組可重新選擇輪休人員。</Text>
+                  <Text style={styles.restResultTitle}>
+                    本輪輪休：{usesAutomaticMultipleRest ? automaticRestingPlayers.map((player) => player.name).join("、") : restingPlayer?.name}
+                  </Text>
+                  <Text style={styles.restResultDescription}>
+                    {usesAutomaticMultipleRest ? "以上球友仍保留在今日名單，下一輪會重新加入上場集合。" : "此球友仍保留在今日名單，下一次分組可重新選擇輪休人員。"}
+                  </Text>
                 </View>
               </View>
             ) : null}

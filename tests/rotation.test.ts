@@ -53,13 +53,16 @@ describe("示範輪轉排程", () => {
     });
   });
 
-  it("8、10、11、12、13 人均會建立實際變化的四輪球場分組與公平輪休", () => {
+  it("8–16 人均會建立實際變化的四輪球場分組與公平輪休", () => {
     const cases = [
       { playerCount: 8, courtCount: 2, restCount: 0 },
       { playerCount: 10, courtCount: 2, restCount: 2 },
       { playerCount: 11, courtCount: 2, restCount: 3 },
       { playerCount: 12, courtCount: 3, restCount: 0 },
       { playerCount: 13, courtCount: 3, restCount: 1 },
+      { playerCount: 14, courtCount: 3, restCount: 2 },
+      { playerCount: 15, courtCount: 3, restCount: 3 },
+      { playerCount: 16, courtCount: 3, restCount: 4 },
     ];
 
     cases.forEach(({ playerCount, courtCount, restCount }) => {
@@ -94,6 +97,43 @@ describe("示範輪轉排程", () => {
 
       const counts = [...restCounts.values()];
       expect(Math.max(...counts) - Math.min(...counts)).toBeLessThanOrEqual(1);
+    });
+  });
+
+  it("14、15、16 人符合輪休公平性，16 人四輪每人恰好輪休一次", () => {
+    const expectations = [
+      { playerCount: 14, expectedRestCount: 2 },
+      { playerCount: 15, expectedRestCount: 3 },
+      { playerCount: 16, expectedRestCount: 4 },
+    ];
+
+    expectations.forEach(({ playerCount, expectedRestCount }) => {
+      const players = createDemoPlayers(playerCount);
+      const schedule = createSmartRotationSchedule(players, 0);
+      const restCounts = new Map(players.map((player) => [player.id, 0]));
+
+      schedule.rounds.forEach((round, roundIndex) => {
+        const restingIds = round.restingPlayers?.map((player) => player.id) ?? [];
+        const activeIds = round.courts.flatMap((court) => court.players.map((player) => player.id));
+
+        expect(restingIds).toHaveLength(expectedRestCount);
+        expect(activeIds).toHaveLength(12);
+        expect(new Set(activeIds).size).toBe(12);
+        restingIds.forEach((id) => restCounts.set(id, (restCounts.get(id) ?? 0) + 1));
+        expect(restingIds.every((id) => !activeIds.includes(id))).toBe(true);
+
+        if (roundIndex > 0) {
+          const previousRestingIds = schedule.rounds[roundIndex - 1].restingPlayers?.map((player) => player.id) ?? [];
+          expect(previousRestingIds.every((id) => activeIds.includes(id))).toBe(true);
+          expect(restingIds.some((id) => previousRestingIds.includes(id))).toBe(false);
+        }
+      });
+
+      const counts = [...restCounts.values()];
+      expect(Math.max(...counts) - Math.min(...counts)).toBeLessThanOrEqual(1);
+      if (playerCount === 16) {
+        expect(counts.every((count) => count === 1)).toBe(true);
+      }
     });
   });
 });
