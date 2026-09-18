@@ -5,17 +5,18 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { ScreenContainer } from "@/components/screen-container";
 import { useActivitySession } from "@/lib/activity-session";
 import type { Player } from "@/lib/grouping";
+import { useI18n } from "@/lib/i18n";
 
-function PlayerRow({ player, isInActivity, onAdd, disabled }: { player: Player; isInActivity: boolean; onAdd: () => void; disabled: boolean }) {
+function PlayerRow({ player, isInActivity, onAdd, disabled, tr }: { player: Player; isInActivity: boolean; onAdd: () => void; disabled: boolean; tr: (text: string) => string }) {
   return (
     <View style={styles.playerRow}>
       <View style={[styles.avatar, player.gender === "女" ? styles.avatarFemale : styles.avatarMale]}><Text style={styles.avatarText}>{player.name.slice(0, 1)}</Text></View>
       <View style={styles.playerDetails}>
         <Text style={styles.playerName}>{player.name}</Text>
-        <Text style={styles.playerMeta}>{player.skillLevel.toFixed(1)} 級 · {player.gender}</Text>
+        <Text style={styles.playerMeta}>{player.skillLevel.toFixed(1)} · {tr(player.gender)}</Text>
       </View>
       <Pressable accessibilityLabel={`${player.name}${isInActivity ? "已在本場活動" : "加入下一場活動"}`} accessibilityRole="button" disabled={disabled || isInActivity} onPress={onAdd} style={[styles.addButton, (disabled || isInActivity) && styles.addButtonDisabled]}>
-        <Text style={[styles.addButtonText, (disabled || isInActivity) && styles.addButtonTextDisabled]}>{isInActivity ? "已加入" : disabled ? "名單已鎖定" : "加入活動"}</Text>
+        <Text style={[styles.addButtonText, (disabled || isInActivity) && styles.addButtonTextDisabled]}>{tr(isInActivity ? "已加入" : disabled ? "名單已鎖定" : "加入活動")}</Text>
       </Pressable>
     </View>
   );
@@ -23,6 +24,7 @@ function PlayerRow({ player, isInActivity, onAdd, disabled }: { player: Player; 
 
 export default function PlayerDirectoryScreen() {
   const router = useRouter();
+  const { tr } = useI18n();
   const { savedPlayers, todayPlayers, rosterConfirmed, addSavedPlayerToActivity } = useActivitySession();
 
   return (
@@ -30,12 +32,12 @@ export default function PlayerDirectoryScreen() {
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.topBar}>
           <Pressable accessibilityLabel="返回首頁" accessibilityRole="button" onPress={() => router.replace("/")} style={styles.backButton}><MaterialCommunityIcons color="#0F766E" name="arrow-left" size={25} /></Pressable>
-          <View style={styles.titleGroup}><Text style={styles.title}>球友資料</Text><Text style={styles.subtitle}>已保留球友可手動加入下一場活動</Text></View>
+          <View style={styles.titleGroup}><Text style={styles.title}>{tr("球友資料")}</Text><Text style={styles.subtitle}>{tr("已保留球友可手動加入下一場活動")}</Text></View>
         </View>
-        <View style={styles.infoCard}><MaterialCommunityIcons color="#0F766E" name="account-heart-outline" size={24} /><Text style={styles.infoText}>球友資料庫共有 {savedPlayers.length} 位。球友不會自動參加下一場，請在此主動加入。</Text></View>
+        <View style={styles.infoCard}><MaterialCommunityIcons color="#0F766E" name="account-heart-outline" size={24} /><Text style={styles.infoText}>{tr("球友資料庫共有")} {savedPlayers.length} {tr("位")}。{tr("球友不會自動參加下一場，請在此主動加入。")}</Text></View>
         {savedPlayers.length === 0 ? (
-          <View style={styles.emptyCard}><MaterialCommunityIcons color="#76928C" name="account-multiple-outline" size={36} /><Text style={styles.emptyTitle}>尚未保留球友</Text><Text style={styles.emptyText}>結束正式活動時選擇「保留球友」，資料才會出現在這裡。</Text></View>
-        ) : savedPlayers.map((player) => <PlayerRow disabled={rosterConfirmed} isInActivity={todayPlayers.some((activityPlayer) => activityPlayer.id === player.id)} key={player.id} onAdd={() => addSavedPlayerToActivity(player.id)} player={player} />)}
+          <View style={styles.emptyCard}><MaterialCommunityIcons color="#76928C" name="account-multiple-outline" size={36} /><Text style={styles.emptyTitle}>{tr("尚未保留球友")}</Text><Text style={styles.emptyText}>{tr("結束正式活動時選擇「保留球友」，資料才會出現在這裡。")}</Text></View>
+        ) : savedPlayers.map((player) => <PlayerRow disabled={rosterConfirmed} isInActivity={todayPlayers.some((activityPlayer) => activityPlayer.id === player.id)} key={player.id} onAdd={() => addSavedPlayerToActivity(player.id)} player={player} tr={tr} />)}
       </ScrollView>
     </ScreenContainer>
   );

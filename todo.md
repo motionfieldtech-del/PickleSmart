@@ -219,5 +219,3 @@
 - [x] 唯讀審核 GitHub main 6414f515 的 Supabase 五表 migration、RLS、8–13／8–16 規則與 AsyncStorage/localStorage 狀態
 
 - [x] 唯讀模擬現有 grouping／rotation 在 8–16 人四輪規格下的 P0–P3 與 Global Validation，產出報告且不修改程式或資料
-
-- [ ] 以最小修改擴充輪轉至 14、15、16 人，完成 8–16 人四輪、Global Validation、TypeScript 與回歸測試，不推送 GitHub main

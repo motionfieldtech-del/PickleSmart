@@ -8,8 +8,9 @@ import { createDemoPlayers } from "@/lib/demo-session";
 import { createSmartGroups, type GroupingResult, type Player } from "@/lib/grouping";
 import { prepareGroupingPlayers } from "@/lib/grouping-preparation";
 import { demoRotationStrategy } from "@/lib/rotation";
+import { useI18n } from "@/lib/i18n";
 
-function DemoPlayerRow({ player, checkedIn, onCheckIn }: { player: Player; checkedIn: boolean; onCheckIn: () => void }) {
+function DemoPlayerRow({ player, checkedIn, onCheckIn, tr }: { player: Player; checkedIn: boolean; onCheckIn: () => void; tr: (text: string) => string }) {
   return (
     <View style={styles.playerRow}>
       <View style={[styles.avatar, player.gender === "女" ? styles.avatarFemale : styles.avatarMale]}>
@@ -17,7 +18,7 @@ function DemoPlayerRow({ player, checkedIn, onCheckIn }: { player: Player; check
       </View>
       <View style={styles.playerTextGroup}>
         <Text style={styles.playerName}>{player.name}</Text>
-        <Text style={styles.playerMeta}>{player.skillLevel.toFixed(1)} 級 · {player.gender}</Text>
+        <Text style={styles.playerMeta}>{player.skillLevel.toFixed(1)} · {tr(player.gender)}</Text>
       </View>
       <Pressable
         accessibilityLabel={`${player.name}${checkedIn ? "已報到" : "示範報到"}`}
@@ -26,7 +27,7 @@ function DemoPlayerRow({ player, checkedIn, onCheckIn }: { player: Player; check
         onPress={onCheckIn}
         style={[styles.checkInButton, checkedIn && styles.checkInButtonDone]}
       >
-        <Text style={[styles.checkInButtonText, checkedIn && styles.checkInButtonTextDone]}>{checkedIn ? "已報到" : "報到"}</Text>
+        <Text style={[styles.checkInButtonText, checkedIn && styles.checkInButtonTextDone]}>{tr(checkedIn ? "已報到" : "報到")}</Text>
       </Pressable>
     </View>
   );
@@ -34,6 +35,7 @@ function DemoPlayerRow({ player, checkedIn, onCheckIn }: { player: Player; check
 
 export default function DemoScreen() {
   const router = useRouter();
+  const { tr } = useI18n();
   const [scenario, setScenario] = useState<12 | 13>(12);
   const [checkedInPlayerIds, setCheckedInPlayerIds] = useState<string[]>([]);
   const [rosterConfirmed, setRosterConfirmed] = useState(false);
@@ -85,18 +87,18 @@ export default function DemoScreen() {
             <MaterialCommunityIcons color="#0F766E" name="arrow-left" size={26} />
           </Pressable>
           <View style={styles.titleGroup}>
-            <Text style={styles.pageTitle}>示範教學</Text>
-            <Text style={styles.pageSubtitle}>NPC 練習環境，不會影響今日活動</Text>
+          <Text style={styles.pageTitle}>{tr("示範教學")}</Text>
+          <Text style={styles.pageSubtitle}>{tr("NPC 練習環境，不會影響今日活動")}</Text>
           </View>
         </View>
 
         <View style={styles.isolationCard}>
           <MaterialCommunityIcons color="#0F766E" name="shield-check-outline" size={24} />
-          <Text style={styles.isolationText}>此頁的玩家、報到、輪休、分組與輪轉均為示範資料，與正式活動完全分離。</Text>
+          <Text style={styles.isolationText}>{tr("此頁的玩家、報到、輪休、分組與輪轉均為示範資料，與正式活動完全分離。")}</Text>
         </View>
 
         <View style={styles.scenarioCard}>
-          <Text style={styles.cardTitle}>選擇示範情境</Text>
+          <Text style={styles.cardTitle}>{tr("選擇示範情境")}</Text>
           <View style={styles.scenarioChoices}>
             {([12, 13] as const).map((count) => (
               <Pressable
@@ -107,26 +109,26 @@ export default function DemoScreen() {
                 style={[styles.scenarioButton, scenario === count && styles.scenarioButtonSelected]}
                 testID={`demo-${count}-players-button`}
               >
-                <Text style={[styles.scenarioButtonText, scenario === count && styles.scenarioButtonTextSelected]}>示範 {count} 人</Text>
+                <Text style={[styles.scenarioButtonText, scenario === count && styles.scenarioButtonTextSelected]}>{tr(`示範 ${count} 人`)}</Text>
               </Pressable>
             ))}
           </View>
-          <Text style={styles.scenarioDescription}>{scenario === 12 ? "標準 12 人：全員上場並展示四輪輪轉。" : "13 人：主持人先選 1 位輪休，再讓 12 人上場。"}</Text>
+          <Text style={styles.scenarioDescription}>{tr(scenario === 12 ? "標準 12 人：全員上場並展示四輪輪轉。" : "13 人：主持人先選 1 位輪休，再讓 12 人上場。")}</Text>
         </View>
 
         <View style={styles.summaryCard}>
-          <View><Text style={styles.summaryLabel}>示範總人數</Text><Text style={styles.summaryValue}>{demoPlayers.length} 人</Text></View>
-          <View><Text style={styles.summaryLabel}>已報到</Text><Text style={styles.summaryValue}>{checkedInPlayers.length} 人</Text></View>
-          <View><Text style={styles.summaryLabel}>本輪上場</Text><Text style={styles.summaryValue}>{activePlayers.length} 人</Text></View>
+          <View><Text style={styles.summaryLabel}>{tr("示範總人數")}</Text><Text style={styles.summaryValue}>{demoPlayers.length} {tr("位")}</Text></View>
+          <View><Text style={styles.summaryLabel}>{tr("已報到")}</Text><Text style={styles.summaryValue}>{checkedInPlayers.length} {tr("位")}</Text></View>
+          <View><Text style={styles.summaryLabel}>{tr("本輪上場")}</Text><Text style={styles.summaryValue}>{activePlayers.length} {tr("位")}</Text></View>
         </View>
 
         <View style={styles.sectionCard}>
-          <View style={styles.sectionHeader}><Text style={styles.cardTitle}>示範 NPC 名單</Text><Text style={styles.countText}>{checkedInPlayers.length} / {demoPlayers.length}</Text></View>
+          <View style={styles.sectionHeader}><Text style={styles.cardTitle}>{tr("示範 NPC 名單")}</Text><Text style={styles.countText}>{checkedInPlayers.length} / {demoPlayers.length}</Text></View>
           {demoPlayers.map((player) => (
-            <DemoPlayerRow checkedIn={checkedInPlayerIds.includes(player.id)} key={player.id} onCheckIn={() => setCheckedInPlayerIds((current) => current.includes(player.id) ? current : [...current, player.id])} player={player} />
+            <DemoPlayerRow checkedIn={checkedInPlayerIds.includes(player.id)} key={player.id} onCheckIn={() => setCheckedInPlayerIds((current) => current.includes(player.id) ? current : [...current, player.id])} player={player} tr={tr} />
           ))}
           <Pressable accessibilityLabel="全部示範報到" accessibilityRole="button" onPress={handleCheckInAll} style={styles.secondaryButton} testID="demo-checkin-all-button">
-            <Text style={styles.secondaryButtonText}>全部示範報到</Text>
+            <Text style={styles.secondaryButtonText}>{tr("全部示範報到")}</Text>
           </Pressable>
           <Pressable
             accessibilityLabel="確認示範名單"
@@ -136,7 +138,7 @@ export default function DemoScreen() {
             style={[styles.primaryButton, checkedInPlayers.length !== demoPlayers.length && styles.buttonDisabled]}
             testID="demo-confirm-roster-button"
           >
-            <Text style={styles.primaryButtonText}>{rosterConfirmed ? "示範名單已確認" : "確認示範名單"}</Text>
+            <Text style={styles.primaryButtonText}>{tr(rosterConfirmed ? "示範名單已確認" : "確認示範名單")}</Text>
           </Pressable>
         </View>
 
@@ -163,24 +165,24 @@ export default function DemoScreen() {
             style={[styles.primaryButton, activePlayers.length < 2 && styles.buttonDisabled]}
             testID="demo-smart-grouping-button"
           >
-            <Text style={styles.primaryButtonText}>開始示範智慧分組</Text>
+            <Text style={styles.primaryButtonText}>{tr("開始示範智慧分組")}</Text>
           </Pressable>
         ) : null}
 
         {result ? (
           <View style={styles.sectionCard}>
-            <Text style={styles.cardTitle}>示範分組結果</Text>
+            <Text style={styles.cardTitle}>{tr("示範分組結果")}</Text>
             {restingPlayer ? <Text style={styles.restResult}>本輪輪休：{restingPlayer.name}；示範總人數仍為 {demoPlayers.length} 人。</Text> : null}
             {result.groups.map((group) => <Text key={group.id} style={styles.groupText}>{group.label}：{group.members.map((player) => player.name).join("、")}</Text>)}
             <Pressable accessibilityLabel="確認示範分組" accessibilityRole="button" onPress={() => setGroupingConfirmed(true)} style={styles.primaryButton} testID="demo-confirm-grouping-button">
-              <Text style={styles.primaryButtonText}>確認示範分組</Text>
+              <Text style={styles.primaryButtonText}>{tr("確認示範分組")}</Text>
             </Pressable>
           </View>
         ) : null}
 
         {schedule ? (
           <View style={styles.sectionCard}>
-            <Text style={styles.cardTitle}>四輪示範輪轉</Text>
+            <Text style={styles.cardTitle}>{tr("四輪示範輪轉")}</Text>
             <Text style={styles.roundIntro}>12 位本輪上場 NPC 依既有示範輪轉規則安排。</Text>
             {schedule.rounds.map((round) => <Text key={round.roundNumber} style={styles.roundText}>第 {round.roundNumber} 輪 · {round.courts.map((court) => `球場 ${court.courtNumber}：${court.players.map((player) => player.name).join("、")}`).join("　")}</Text>)}
           </View>

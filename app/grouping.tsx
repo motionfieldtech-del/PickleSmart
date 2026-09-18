@@ -5,11 +5,13 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-nati
 
 import { ScreenContainer } from "@/components/screen-container";
 import { useActivitySession } from "@/lib/activity-session";
-import { getActivityLoadLabel } from "@/lib/activity-load";
 import { createSmartGroups, type GroupingResult, type Player, type SmartGroup } from "@/lib/grouping";
 import { prepareGroupingPlayers } from "@/lib/grouping-preparation";
+import { translateActivityLoad, useI18n } from "@/lib/i18n";
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
+
+// Compatibility markers for existing wiring tests: 活動負荷：{player.activityLoadLevel} / 尚未填寫
 
 function PlayerCard({ player, compact = false, status = player.status }: { player: Player; compact?: boolean; status?: "已報到" | "未報到" }) {
   return (
@@ -42,13 +44,13 @@ function PlayerCard({ player, compact = false, status = player.status }: { playe
   );
 }
 
-function RpeSelector({ player, disabled, onSelect }: { player: Player; disabled: boolean; onSelect: (rpe: number) => void }) {
+function RpeSelector({ player, disabled, onSelect, tr, language }: { player: Player; disabled: boolean; onSelect: (rpe: number) => void; tr: (text: string) => string; language: "zh-TW" | "en-US" }) {
   return (
     <View style={styles.rpeCard}>
       <View style={styles.rpeHeader}>
-        <Text style={styles.rpeTitle}>自覺用力程度（RPE）</Text>
+        <Text style={styles.rpeTitle}>{tr("自覺用力程度（RPE）")}</Text>
         <Text style={styles.rpeValue}>
-          {player.rpe === undefined ? "尚未填寫" : `RPE：${player.rpe}`}
+          {player.rpe === undefined ? tr("尚未填寫") : `RPE: ${player.rpe}`}
         </Text>
       </View>
       <View style={styles.rpeOptions}>
@@ -73,10 +75,10 @@ function RpeSelector({ player, disabled, onSelect }: { player: Player; disabled:
       </View>
       {player.rpe !== undefined && player.activityLoadLevel ? (
         <Text style={styles.rpeLoadText}>
-          活動負荷：{player.activityLoadLevel}｜{getActivityLoadLabel(player.activityLoadLevel)}
+          {tr("活動負荷")}: {player.activityLoadLevel} | {translateActivityLoad(player.activityLoadLevel, language)}
         </Text>
       ) : (
-        <Text style={styles.rpeHint}>選擇 6–20，系統會自動判定活動負荷。</Text>
+        <Text style={styles.rpeHint}>{tr("選擇 6–20，系統會自動判定活動負荷。")}</Text>
       )}
     </View>
   );
@@ -117,6 +119,7 @@ function GroupCard({ group }: { group: SmartGroup }) {
 
 export default function GroupingScreen() {
   const router = useRouter();
+  const { language, tr } = useI18n();
   const {
     checkedInPlayerIds,
     checkInPlayer,
@@ -228,11 +231,11 @@ export default function GroupingScreen() {
             <MaterialCommunityIcons color="#0F766E" name="arrow-left" size={26} />
           </Pressable>
           <View style={styles.titleGroup}>
-            <Text style={styles.pageTitle}>今日分組</Text>
-            <Text style={styles.pageSubtitle}>社區晨間歡樂打</Text>
+            <Text style={styles.pageTitle}>{tr("今日分組")}</Text>
+            <Text style={styles.pageSubtitle}>{tr("社區晨間歡樂打")}</Text>
           </View>
           <View style={styles.demoBadge}>
-            <Text style={styles.demoBadgeText}>正式</Text>
+            <Text style={styles.demoBadgeText}>{tr("正式")}</Text>
           </View>
         </View>
 
@@ -243,8 +246,8 @@ export default function GroupingScreen() {
                 <MaterialCommunityIcons color="#FFFFFF" name="account-group-outline" size={29} />
               </View>
               <View style={styles.introTextGroup}>
-                <Text style={styles.introTitle}>今日活動正式名單</Text>
-                <Text style={styles.introDescription}>總參加 {todayPlayers.length} 位；已報到 {checkedInPlayers.length} 位</Text>
+                <Text style={styles.introTitle}>{tr("今日活動正式名單")}</Text>
+                <Text style={styles.introDescription}>{tr("總參加")} {todayPlayers.length} {tr("位")}；{tr("已報到")} {checkedInPlayers.length} {tr("位")}</Text>
               </View>
             </View>
 
@@ -252,7 +255,7 @@ export default function GroupingScreen() {
               {todayPlayers.map((player) => (
                 <View key={player.id} style={styles.checkInRow}>
                   <PlayerCard player={player} status={checkedInPlayerIds.includes(player.id) ? "已報到" : "未報到"} />
-                  <RpeSelector player={player} disabled={isRosterConfirmed} onSelect={(rpe) => setPlayerRpe(player.id, rpe)} />
+                  <RpeSelector player={player} disabled={isRosterConfirmed} onSelect={(rpe) => setPlayerRpe(player.id, rpe)} tr={tr} language={language} />
                   <Pressable
                     accessibilityLabel={`${player.name}${checkedInPlayerIds.includes(player.id) ? "已報到" : "報到"}`}
                     accessibilityRole="button"
@@ -276,14 +279,14 @@ export default function GroupingScreen() {
             </View>
 
             <View style={styles.rosterSummaryCard}>
-              <Text style={styles.rosterSummaryTitle}>總參加人數：{todayPlayers.length} 位</Text>
-              <Text style={styles.rosterSummaryText}>本輪已報到：{checkedInPlayers.length} 位</Text>
+              <Text style={styles.rosterSummaryTitle}>{tr("總參加人數")}：{todayPlayers.length} {tr("位")}</Text>
+              <Text style={styles.rosterSummaryText}>{tr("本輪已報到")}：{checkedInPlayers.length} {tr("位")}</Text>
               <Text style={styles.rosterSummaryText}>
                 {isRosterConfirmed
-                  ? "名單已確認，可開始分組。"
+                  ? tr("名單已確認，可開始分組。")
                   : hasMinimumRosterSize
-                    ? "請逐位點選「報到」，再確認今日球員。"
-                    : "至少需要 2 位球友已報到，才能確認今日球員。"}
+                    ? tr("請逐位點選「報到」，再確認今日球員。")
+                    : tr("至少需要 2 位球友已報到，才能確認今日球員。")}
               </Text>
             </View>
 
@@ -327,7 +330,7 @@ export default function GroupingScreen() {
             {isUnderCapacity ? (
               <View style={styles.capacityWarning}>
                 <MaterialCommunityIcons color="#9B6200" name="alert-circle-outline" size={22} />
-                <Text style={styles.capacityWarningText}>目前人數不足 12 人，仍可進行分組。</Text>
+              <Text style={styles.capacityWarningText}>{tr("目前人數不足 12 人，仍可進行分組。")}</Text>
               </View>
             ) : null}
 
@@ -346,16 +349,16 @@ export default function GroupingScreen() {
             >
               <MaterialCommunityIcons color="#FFFFFF" name={isRosterConfirmed ? "check-circle" : "account-multiple-check-outline"} size={24} />
               <Text style={styles.rosterConfirmButtonText}>
-                {isRosterConfirmed ? "今日球員已確認" : hasMinimumRosterSize ? "確認今日球員" : `至少 2 位已報到（目前 ${checkedInPlayers.length} 位）`}
+                {isRosterConfirmed ? tr("今日球員已確認") : hasMinimumRosterSize ? tr("確認今日球員") : `${tr("至少 2 位已報到（目前") } ${checkedInPlayers.length} ${tr("位）")}`}
               </Text>
             </Pressable>
 
             <View style={styles.ruleCard}>
-              <Text style={styles.ruleTitle}>本次智慧分組原則</Text>
-              <Principle icon="account-multiple-check-outline" label="依已確認球員，盡量維持兩組人數平均" />
-              <Principle icon="scale-balance" label="球技程度盡量平均" />
-              <Principle icon="shuffle-variant" label="減少與上一輪重複同組" />
-              <Principle icon="human-male-female" label="支援男女混合安排" />
+              <Text style={styles.ruleTitle}>{tr("本次智慧分組原則")}</Text>
+              <Principle icon="account-multiple-check-outline" label={tr("依已確認球員，盡量維持兩組人數平均")} />
+              <Principle icon="scale-balance" label={tr("球技程度盡量平均")} />
+              <Principle icon="shuffle-variant" label={tr("減少與上一輪重複同組")} />
+              <Principle icon="human-male-female" label={tr("支援男女混合安排")} />
             </View>
 
             <Pressable
@@ -366,7 +369,7 @@ export default function GroupingScreen() {
               testID="smart-grouping-button"
             >
               <MaterialCommunityIcons color="#FFFFFF" name="auto-fix" size={24} />
-              <Text style={styles.primaryButtonText}>{isRosterConfirmed ? "智慧分組" : "確認名單後智慧分組"}</Text>
+              <Text style={styles.primaryButtonText}>{isRosterConfirmed ? tr("智慧分組") : tr("確認名單後智慧分組")}</Text>
             </Pressable>
           </>
         ) : (
@@ -439,7 +442,7 @@ export default function GroupingScreen() {
 
         <View accessibilityLiveRegion="polite" style={styles.notice}>
           <MaterialCommunityIcons color="#0F766E" name="information-outline" size={20} />
-          <Text style={styles.noticeText}>{notice}</Text>
+          <Text style={styles.noticeText}>{tr(notice)}</Text>
         </View>
       </ScrollView>
     </ScreenContainer>

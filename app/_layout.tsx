@@ -9,6 +9,7 @@ import { Platform } from "react-native";
 import "@/lib/_core/nativewind-pressable";
 import { ThemeProvider } from "@/lib/theme-provider";
 import { ActivitySessionProvider } from "@/lib/activity-session";
+import { AppLanguageProvider } from "@/lib/i18n";
 import {
   SafeAreaFrameContext,
   SafeAreaInsetsContext,
@@ -80,8 +81,9 @@ export default function RootLayout() {
   }, [initialInsets, initialFrame]);
 
   const content = (
-    <ActivitySessionProvider>
-      <GestureHandlerRootView style={{ flex: 1 }}>
+    <AppLanguageProvider>
+      <ActivitySessionProvider>
+        <GestureHandlerRootView style={{ flex: 1 }}>
         <trpc.Provider client={trpcClient} queryClient={queryClient}>
           <QueryClientProvider client={queryClient}>
           {/* Default to hiding native headers so raw route segments don't appear (e.g. "(tabs)", "products/[id]"). */}
@@ -99,8 +101,9 @@ export default function RootLayout() {
           <StatusBar style="auto" />
           </QueryClientProvider>
         </trpc.Provider>
-      </GestureHandlerRootView>
-    </ActivitySessionProvider>
+        </GestureHandlerRootView>
+      </ActivitySessionProvider>
+    </AppLanguageProvider>
   );
 
   const shouldOverrideSafeArea = Platform.OS === "web";
