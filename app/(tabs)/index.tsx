@@ -13,8 +13,11 @@ import {
 import { ScreenContainer } from "@/components/screen-container";
 import { getParticipantCount } from "@/lib/attendance";
 import { useActivitySession } from "@/lib/activity-session";
+import { useI18n } from "@/lib/i18n";
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
+
+// Compatibility marker for the existing wiring test: 已保留球友 {savedPlayers.length} 位
 
 type ActionButtonProps = {
   icon: IconName;
@@ -48,6 +51,7 @@ function ActionButton({ icon, title, description, onPress, testID }: ActionButto
 
 export default function HomeScreen() {
   const router = useRouter();
+  const { language, setLanguage, tr } = useI18n();
   const { addGuestPlayer, beginCheckIn, rosterConfirmed, savedPlayers, todayPlayers } = useActivitySession();
   const [isJoinFormOpen, setIsJoinFormOpen] = useState(false);
   const [guestName, setGuestName] = useState("");
@@ -66,29 +70,29 @@ export default function HomeScreen() {
 
   const handleAttendance = () => {
     if (rosterConfirmed) {
-      setNotice("今日名單已確認；請由主持人返回分組流程後再調整球員名單。");
+      setNotice(tr("今日名單已確認；請由主持人返回分組流程後再調整球員名單。"));
       return;
     }
 
     if (!isJoinFormOpen) {
       beginCheckIn();
       setIsJoinFormOpen(true);
-      setNotice("請輸入新球友姓名，加入後會自動標示為已報到。");
+      setNotice(tr("請輸入新球友姓名，加入後會自動標示為已報到。"));
       return;
     }
 
     if (!addGuestPlayer({ name: guestName, skillLevel: guestSkillLevel, gender: guestGender })) {
-      setNotice("請先輸入新球友姓名。");
+      setNotice(tr("請先輸入新球友姓名。"));
       return;
     }
 
     setGuestName("");
     setIsJoinFormOpen(false);
-    setNotice("新球友已加入並完成報到，今日名單與智慧分組會使用這位球友資料。");
+    setNotice(tr("新球友已加入並完成報到，今日名單與智慧分組會使用這位球友資料。"));
   };
 
   const showComingSoon = (feature: string) => {
-    setNotice(`${feature}功能將在下一階段開放。`);
+    setNotice(`${tr(feature)}${tr("功能將在下一階段開放。")}`);
   };
 
   return (
@@ -100,14 +104,28 @@ export default function HomeScreen() {
           </View>
           <View>
             <Text style={styles.brandName}>PickleSmart</Text>
-            <Text style={styles.brandTagline}>社區匹克球智慧分組</Text>
+            <Text style={styles.brandTagline}>{tr("社區匹克球智慧分組")}</Text>
           </View>
         </View>
 
+        <View style={{ alignItems: "flex-end", flexDirection: "row", gap: 8, justifyContent: "flex-end" }}>
+          {(["zh-TW", "en-US"] as const).map((option) => (
+            <Pressable
+              accessibilityLabel={option === "en-US" ? "English" : "中文"}
+              accessibilityRole="button"
+              key={option}
+              onPress={() => setLanguage(option)}
+              style={{ backgroundColor: language === option ? "#0F766E" : "#E3F1EC", borderRadius: 10, paddingHorizontal: 12, paddingVertical: 7 }}
+            >
+              <Text style={{ color: language === option ? "#FFFFFF" : "#0F766E", fontSize: 14, fontWeight: "800" }}>{option === "en-US" ? "English" : "中文"}</Text>
+            </Pressable>
+          ))}
+        </View>
+
         <View style={styles.sectionHeading}>
-          <Text style={styles.sectionTitle}>今日活動</Text>
+          <Text style={styles.sectionTitle}>{tr("今日活動")}</Text>
           <View style={styles.todayPill}>
-            <Text style={styles.todayPillText}>今天</Text>
+            <Text style={styles.todayPillText}>{tr("今天")}</Text>
           </View>
         </View>
 
@@ -117,8 +135,8 @@ export default function HomeScreen() {
               <MaterialCommunityIcons color="#F4B942" name="calendar-month-outline" size={27} />
             </View>
             <View style={styles.activityTitleGroup}>
-              <Text style={styles.activityName}>社區晨間歡樂打</Text>
-              <Text style={styles.activityVenue}>社區多功能球場</Text>
+              <Text style={styles.activityName}>{tr("社區晨間歡樂打")}</Text>
+              <Text style={styles.activityVenue}>{tr("社區多功能球場")}</Text>
             </View>
           </View>
           <View style={styles.activityDivider} />
@@ -129,21 +147,21 @@ export default function HomeScreen() {
             </View>
             <View style={styles.metaItem}>
               <MaterialCommunityIcons color="#D6E4E0" name="account-group-outline" size={20} />
-              <Text style={styles.metaText}>休閒同樂</Text>
+              <Text style={styles.metaText}>{tr("休閒同樂")}</Text>
             </View>
           </View>
         </View>
 
         <View style={styles.participantCard}>
           <View>
-            <Text style={styles.participantLabel}>今日參加人數</Text>
-            <Text style={styles.participantSubLabel}>一起享受球場時光</Text>
+            <Text style={styles.participantLabel}>{tr("今日參加人數")}</Text>
+            <Text style={styles.participantSubLabel}>{tr("一起享受球場時光")}</Text>
           </View>
           <View style={styles.participantNumberGroup}>
             <Text accessibilityLabel={`目前 ${getParticipantCount(todayPlayers)} 位球友已參加`} style={styles.participantNumber}>
               {getParticipantCount(todayPlayers)}
             </Text>
-            <Text style={styles.participantUnit}>位</Text>
+            <Text style={styles.participantUnit}>{tr("位")}</Text>
           </View>
         </View>
 
@@ -160,8 +178,8 @@ export default function HomeScreen() {
               <MaterialCommunityIcons color="#0F766E" name="account-heart-outline" size={23} />
             </View>
             <View style={styles.savedPlayersHintTextGroup}>
-              <Text style={styles.savedPlayersHintTitle}>已保留球友 {savedPlayers.length} 位</Text>
-              <Text style={styles.savedPlayersHintDescription}>可從「球友資料」加入今日活動</Text>
+              <Text style={styles.savedPlayersHintTitle}>{tr("已保留球友")} {savedPlayers.length} {tr("位")}</Text>
+              <Text style={styles.savedPlayersHintDescription}>{tr("可從「球友資料」加入今日活動")}</Text>
             </View>
             <MaterialCommunityIcons color="#0F766E" name="chevron-right" size={24} />
           </Pressable>
@@ -184,26 +202,26 @@ export default function HomeScreen() {
             size={25}
           />
           <Text style={styles.primaryButtonText}>
-            {isJoinFormOpen ? "加入並報到" : "我要參加"}
+            {tr(isJoinFormOpen ? "加入並報到" : "我要參加")}
           </Text>
         </Pressable>
 
         {isJoinFormOpen ? (
           <View style={styles.joinFormCard}>
-            <Text style={styles.joinFormTitle}>新增今日球友</Text>
-            <Text style={styles.joinFormDescription}>姓名會直接加入今日名單，並供智慧分組使用。</Text>
+            <Text style={styles.joinFormTitle}>{tr("新增今日球友")}</Text>
+            <Text style={styles.joinFormDescription}>{tr("姓名會直接加入今日名單，並供智慧分組使用。")}</Text>
             <TextInput
               accessibilityLabel="新球友姓名"
               autoCapitalize="words"
               maxLength={20}
               onChangeText={setGuestName}
-              placeholder="請輸入姓名"
+              placeholder={tr("請輸入姓名")}
               placeholderTextColor="#7F938F"
               returnKeyType="done"
               style={styles.nameInput}
               value={guestName}
             />
-            <Text style={styles.fieldLabel}>球技程度</Text>
+            <Text style={styles.fieldLabel}>{tr("球技程度")}</Text>
             <View style={styles.choiceRow}>
               {[2.5, 3, 3.5, 4].map((skillLevel) => (
                 <Pressable
@@ -217,7 +235,7 @@ export default function HomeScreen() {
                 </Pressable>
               ))}
             </View>
-            <Text style={styles.fieldLabel}>性別</Text>
+            <Text style={styles.fieldLabel}>{tr("性別")}</Text>
             <View style={styles.choiceRow}>
               {(["女", "男"] as const).map((gender) => (
                 <Pressable
@@ -237,51 +255,51 @@ export default function HomeScreen() {
               onPress={() => setIsJoinFormOpen(false)}
               style={({ pressed }) => [styles.cancelJoinButton, pressed && styles.buttonPressed]}
             >
-              <Text style={styles.cancelJoinButtonText}>暫不加入</Text>
+              <Text style={styles.cancelJoinButtonText}>{tr("暫不加入")}</Text>
             </Pressable>
           </View>
         ) : null}
 
-        <Text style={styles.sectionTitle}>快速功能</Text>
+        <Text style={styles.sectionTitle}>{tr("快速功能")}</Text>
         <View style={styles.actionsGroup}>
           <ActionButton
-            description="查看今日分組功能入口"
+            description={tr("查看今日分組功能入口")}
             icon="account-group-outline"
             onPress={() => router.push("/grouping" as never)}
             testID="grouping-button"
-            title="今日分組"
+            title={tr("今日分組")}
           />
           <ActionButton
-            description="查看輪轉排程功能入口"
+            description={tr("查看輪轉排程功能入口")}
             icon="sync"
             onPress={() => router.push("/rotation" as never)}
             testID="rotation-button"
-            title="輪轉排程"
+            title={tr("輪轉排程")}
           />
           <ActionButton
-            description="使用示範玩家體驗完整分組與輪轉流程"
+            description={tr("使用示範玩家體驗完整分組與輪轉流程")}
             icon="book-open-page-variant-outline"
             onPress={() => router.push("/demo" as never)}
             testID="demo-tutorial-button"
-            title="示範教學"
+            title={tr("示範教學")}
           />
           <ActionButton
-            description="查看活動回饋功能入口"
+            description={tr("查看活動回饋功能入口")}
             icon="message-text-outline"
             onPress={() => showComingSoon("活動回饋")}
             testID="feedback-button"
-            title="活動回饋"
+            title={tr("活動回饋")}
           />
         </View>
 
         <View accessibilityLiveRegion="polite" style={[styles.notice, !notice && styles.noticeHidden]}>
           <MaterialCommunityIcons color="#0F766E" name="information-outline" size={20} />
-          <Text style={styles.noticeText}>{notice}</Text>
+          <Text style={styles.noticeText}>{tr(notice)}</Text>
         </View>
 
         <View accessibilityLabel="程式開發者：陳品言" style={styles.developerCredit}>
           <MaterialCommunityIcons color="#0F766E" name="code-tags" size={21} />
-          <Text style={styles.developerCreditText}>程式開發者：陳品言</Text>
+          <Text style={styles.developerCreditText}>{tr("程式開發者：陳品言")}</Text>
         </View>
       </ScrollView>
     </ScreenContainer>

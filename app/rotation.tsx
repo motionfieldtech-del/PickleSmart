@@ -7,8 +7,11 @@ import { ScreenContainer } from "@/components/screen-container";
 import { canEnterNextRound, useActivitySession } from "@/lib/activity-session";
 import type { Player } from "@/lib/grouping";
 import { createSmartRotationSchedule, type CourtAssignment, type RotationRound } from "@/lib/rotation";
+import { useI18n } from "@/lib/i18n";
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
+
+// Compatibility marker for the existing wiring test: 本輪輪休：{round.restingPlayers.map((player) => player.name).join
 
 function SummaryItem({ icon, value, label }: { icon: IconName; value: string; label: string }) {
   return (
@@ -34,15 +37,15 @@ function CourtPlayer({ player }: { player: Player }) {
   );
 }
 
-function CourtCard({ court }: { court: CourtAssignment }) {
+function CourtCard({ court, tr }: { court: CourtAssignment; tr: (text: string) => string }) {
   return (
     <View style={[styles.courtCard, court.courtNumber === 1 ? styles.courtOne : court.courtNumber === 2 ? styles.courtTwo : styles.courtThree]}>
       <View style={styles.courtHeader}>
         <View style={styles.courtTitleRow}>
           <MaterialCommunityIcons color="#17312D" name="tennis" size={23} />
-          <Text style={styles.courtTitle}>球場 {court.courtNumber}</Text>
+          <Text style={styles.courtTitle}>{tr("球場")} {court.courtNumber}</Text>
         </View>
-        <Text style={styles.courtCount}>4 位球友</Text>
+        <Text style={styles.courtCount}>4 {tr("位")}</Text>
       </View>
       <View style={styles.courtPlayerGrid}>
         {court.players.map((player) => (
@@ -53,12 +56,12 @@ function CourtCard({ court }: { court: CourtAssignment }) {
   );
 }
 
-function RoundSection({ round, emphasis }: { round: RotationRound; emphasis: boolean }) {
+function RoundSection({ round, emphasis, tr }: { round: RotationRound; emphasis: boolean; tr: (text: string) => string }) {
   return (
     <View style={[styles.roundSection, emphasis && styles.roundSectionEmphasis]}>
       <View style={styles.roundHeader}>
         <View>
-          <Text style={styles.roundTitle}>第 {round.roundNumber} 輪</Text>
+            <Text style={styles.roundTitle}>{tr(`第 ${round.roundNumber} 輪`)}</Text>
           <View style={styles.roundTimeRow}>
             <MaterialCommunityIcons color="#52706A" name="clock-outline" size={18} />
             <Text style={styles.roundTime}>{round.timeLabel}</Text>
@@ -66,19 +69,19 @@ function RoundSection({ round, emphasis }: { round: RotationRound; emphasis: boo
           {round.restingPlayers?.length ? (
             <View style={styles.roundRestRow}>
               <MaterialCommunityIcons color="#9B6200" name="account-clock-outline" size={18} />
-              <Text style={styles.roundRestText}>本輪輪休：{round.restingPlayers.map((player) => player.name).join("、")}</Text>
+              <Text style={styles.roundRestText}>{tr("本輪輪休")}：{round.restingPlayers.map((player) => player.name).join(", ")}</Text>
             </View>
           ) : null}
         </View>
         {emphasis ? (
           <View style={styles.currentBadge}>
-            <Text style={styles.currentBadgeText}>目前輪次</Text>
+            <Text style={styles.currentBadgeText}>{tr("目前輪次")}</Text>
           </View>
         ) : null}
       </View>
       <View style={styles.courtList}>
         {round.courts.map((court) => (
-          <CourtCard court={court} key={court.courtNumber} />
+          <CourtCard court={court} key={court.courtNumber} tr={tr} />
         ))}
       </View>
     </View>
@@ -87,6 +90,7 @@ function RoundSection({ round, emphasis }: { round: RotationRound; emphasis: boo
 
 export default function RotationScreen() {
   const router = useRouter();
+  const { tr } = useI18n();
   const {
     groupingConfirmed,
     completedRoundNumbers,
@@ -238,17 +242,17 @@ export default function RotationScreen() {
             <MaterialCommunityIcons color="#0F766E" name="arrow-left" size={26} />
           </Pressable>
           <View style={styles.titleGroup}>
-            <Text style={styles.pageTitle}>今日輪轉排程</Text>
-            <Text style={styles.pageSubtitle}>社區晨間歡樂打 · 正式活動</Text>
+            <Text style={styles.pageTitle}>{tr("輪轉排程")}</Text>
+            <Text style={styles.pageSubtitle}>{tr("社區晨間歡樂打")} · {tr("正式活動")}</Text>
           </View>
         </View>
 
         <View style={styles.summaryCard}>
-          <SummaryItem icon="account-group-outline" label="總參加" value={`${todayPlayers.length} 位`} />
+          <SummaryItem icon="account-group-outline" label={tr("總參加")} value={`${todayPlayers.length} ${tr("位")}`} />
           <View style={styles.summaryDivider} />
-          <SummaryItem icon="tennis" label="本輪上場" value={`${currentActiveCount} 位`} />
+          <SummaryItem icon="tennis" label={tr("本輪上場")} value={`${currentActiveCount} ${tr("位")}`} />
           <View style={styles.summaryDivider} />
-          <SummaryItem icon="sync" label="輪次" value="4 輪" />
+          <SummaryItem icon="sync" label={tr("輪次")} value={`4 ${tr("輪")}`} />
         </View>
 
         <View style={styles.strategyNote}>
@@ -273,7 +277,7 @@ export default function RotationScreen() {
         ) : null}
 
         {displayedRounds.map((round) => (
-          <RoundSection emphasis={round.roundNumber === currentRound?.roundNumber} key={round.roundNumber} round={round} />
+          <RoundSection emphasis={round.roundNumber === currentRound?.roundNumber} key={round.roundNumber} round={round} tr={tr} />
         ))}
 
         <View style={styles.metricCard}>

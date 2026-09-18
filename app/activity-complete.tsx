@@ -4,9 +4,11 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { ScreenContainer } from "@/components/screen-container";
 import { useActivitySession } from "@/lib/activity-session";
+import { useI18n } from "@/lib/i18n";
 
 export default function ActivityCompleteScreen() {
   const router = useRouter();
+  const { tr } = useI18n();
   const { completedActivitySummary, savedPlayers, clearCompletedActivitySummary } = useActivitySession();
 
   const handleHome = () => {
@@ -21,30 +23,30 @@ export default function ActivityCompleteScreen() {
           <View style={styles.flagCircle}>
             <MaterialCommunityIcons color="#FFFFFF" name="flag-checkered" size={32} />
           </View>
-          <Text style={styles.title}>本次比賽已結束</Text>
-          <Text style={styles.subtitle}>今日活動已完成，下一場活動會從空白名單重新開始。</Text>
+          <Text style={styles.title}>{tr("本次比賽已結束")}</Text>
+          <Text style={styles.subtitle}>{tr("今日活動已完成，下一場活動會從空白名單重新開始。")}</Text>
         </View>
 
         <View style={styles.summaryCard}>
-          <SummaryItem icon="account-group-outline" label="本次參加" value={`${completedActivitySummary?.participantCount ?? 0} 位`} />
+          <SummaryItem icon="account-group-outline" label={tr("本次參加")} value={`${completedActivitySummary?.participantCount ?? 0} ${tr("位")}`} />
           <View style={styles.divider} />
-          <SummaryItem icon="sync" label="完成輪數" value={`${completedActivitySummary?.completedRoundCount ?? 0} 輪`} />
+          <SummaryItem icon="sync" label={tr("完成輪數")} value={`${completedActivitySummary?.completedRoundCount ?? 0} ${tr("輪")}`} />
           <View style={styles.divider} />
-          <SummaryItem icon="check-decagram" label="活動狀態" value={completedActivitySummary?.status ?? "已結束"} />
+          <SummaryItem icon="check-decagram" label={tr("活動狀態")} value={tr(completedActivitySummary?.status ?? "已結束")} />
         </View>
 
         <View style={styles.infoCard}>
           <MaterialCommunityIcons color="#0F766E" name="information-outline" size={23} />
-          <Text style={styles.infoText}>已保留的球友共有 {savedPlayers.length} 位，僅存在本機球友資料中；他們不會自動成為下一場活動的參加者。</Text>
+          <Text style={styles.infoText}>{tr("已保留的球友共有")} {savedPlayers.length} {tr("位")}，{tr("僅存在本機球友資料中；他們不會自動成為下一場活動的參加者。")}</Text>
         </View>
 
         <Pressable accessibilityLabel="回到首頁" accessibilityRole="button" onPress={handleHome} style={({ pressed }) => [styles.primaryButton, pressed && styles.buttonPressed]} testID="activity-complete-home-button">
           <MaterialCommunityIcons color="#FFFFFF" name="home-outline" size={23} />
-          <Text style={styles.primaryButtonText}>回到首頁</Text>
+          <Text style={styles.primaryButtonText}>{tr("回到首頁")}</Text>
         </Pressable>
         <Pressable accessibilityLabel="查看球友資料" accessibilityRole="button" onPress={() => router.push("/player-directory" as never)} style={({ pressed }) => [styles.secondaryButton, pressed && styles.buttonPressed]} testID="view-player-directory-button">
           <MaterialCommunityIcons color="#0F766E" name="account-multiple-outline" size={23} />
-          <Text style={styles.secondaryButtonText}>查看球友資料</Text>
+          <Text style={styles.secondaryButtonText}>{tr("查看球友資料")}</Text>
         </Pressable>
       </ScrollView>
     </ScreenContainer>
