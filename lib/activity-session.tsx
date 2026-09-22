@@ -3,6 +3,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 
 import { classifyActivityLoad } from "./activity-load";
 import type { Player } from "./grouping";
+import { createFeedbackToken, createResearchActivity, type ResearchActivity } from "./research-types";
+import { researchFeedbackRepository } from "./research-feedback-repository";
 
 export type NewPlayerDetails = Pick<Player, "name" | "skillLevel" | "gender">;
 export type ActivityEndChoice = "keep" | "delete-new";
@@ -29,6 +31,7 @@ export type ActivitySessionState = {
   workflowStarted: boolean;
   restingPlayerId: string | null;
   completedActivitySummary: CompletedActivitySummary | null;
+  completedResearchActivity: ResearchActivity | null;
 };
 
 /** 正式活動只由真實球友建立；不會載入任何示範 NPC。 */
@@ -44,6 +47,7 @@ export function createInitialActivitySession(initialPlayers: Player[] = [], save
     workflowStarted: false,
     restingPlayerId: null,
     completedActivitySummary: null,
+    completedResearchActivity: null,
   };
 }
 
@@ -129,6 +133,9 @@ export function restoreActivitySession(value: unknown): ActivitySessionState {
     workflowStarted: stored.workflowStarted === true,
     restingPlayerId: typeof stored.restingPlayerId === "string" && validTodayPlayerIds.has(stored.restingPlayerId) ? stored.restingPlayerId : null,
     completedActivitySummary,
+    completedResearchActivity: stored.completedResearchActivity && typeof stored.completedResearchActivity === "object"
+      ? stored.completedResearchActivity as ResearchActivity
+      : null,
   });
 }
 
@@ -176,6 +183,7 @@ function mergeSavedPlayers(existingPlayers: Player[], playersToKeep: Player[]) {
 export function settleCompletedActivity(session: ActivitySessionState, choice: ActivityEndChoice) {
   const newPlayers = getNewPlayersThisSession(session);
   const savedPlayers = choice === "keep" ? mergeSavedPlayers(session.savedPlayers, newPlayers) : session.savedPlayers;
+  const researchActivity = createResearchActivity({ feedbackToken: createFeedbackToken() });
   const summary: CompletedActivitySummary = {
     participantCount: session.todayPlayers.length,
     completedRoundCount: session.completedRoundNumbers.length,
@@ -185,7 +193,7 @@ export function settleCompletedActivity(session: ActivitySessionState, choice: A
   const nextSession = createInitialActivitySession([], savedPlayers);
 
   return {
-    nextSession: { ...nextSession, completedActivitySummary: summary },
+    nextSession: { ...nextSession, completedActivitySummary: summary, completedResearchActivity: researchActivity },
     savedPlayers,
     summary,
     removedPlayerIds: choice === "delete-new" ? newPlayers.map((player) => player.id) : [],
@@ -357,7 +365,13 @@ export function ActivitySessionProvider({ children }: PropsWithChildren) {
   }, []);
 
   const completeActivity = useCallback((choice: ActivityEndChoice) => {
-    setSession((current) => settleCompletedActivity(current, choice).nextSession);
+    setSession((current) => {
+      const settled = settleCompletedActivity(current, choice);
+      if (settled.nextSession.completedResearchActivity) {
+        void researchFeedbackRepository.createActivity(settled.nextSession.completedResearchActivity);
+      }
+      return settled.nextSession;
+    });
   }, []);
 
   const clearCompletedActivitySummary = useCallback(() => {

@@ -92,6 +92,7 @@ export default function RootLayout() {
           <Stack screenOptions={{ headerShown: false }}>
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="activity-complete" />
+            <Stack.Screen name="feedback/[token]" />
             <Stack.Screen name="demo" />
             <Stack.Screen name="grouping" />
             <Stack.Screen name="player-directory" />
