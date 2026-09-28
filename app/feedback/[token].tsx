@@ -6,7 +6,7 @@ import { ScreenContainer } from "@/components/screen-container";
 import { useI18n } from "@/lib/i18n";
 import { researchFeedbackRepository } from "@/lib/research-feedback-repository";
 import type { PostActivityFeedback, ResearchActivity } from "@/lib/research-types";
-import { isValidRpe } from "@/lib/research-types";
+import { isValidRpe, PROTOTYPE_QUESTIONNAIRE } from "@/lib/research-types";
 import { classifyActivityLoad } from "@/lib/activity-load";
 
 export default function FeedbackScreen() {
@@ -30,6 +30,7 @@ export default function FeedbackScreen() {
     explanation: "Please complete this short questionnaire after today's activity.",
     participant: "Anonymous Participant Code",
     rpe: "Activity RPE (6–20)",
+    questionnaire: "Questionnaire structure (prototype; formal items pending)",
     other: "Other feedback",
     submit: "Submit Feedback",
     done: "Feedback submitted",
@@ -41,6 +42,7 @@ export default function FeedbackScreen() {
     explanation: "請完成本次活動後的簡短研究問卷。",
     participant: "匿名研究 Participant Code",
     rpe: "活動後 RPE（6–20）",
+    questionnaire: "研究問卷架構（Prototype；正式題目待接入）",
     other: "其他回饋",
     submit: "送出回饋",
     done: "回饋已送出",
@@ -55,8 +57,13 @@ export default function FeedbackScreen() {
       setNotice(labels.invalid);
       return;
     }
+    const validation = await researchFeedbackRepository.validateParticipant(activity.activityId, participantCode);
+    if (!validation.valid) {
+      setNotice(labels.invalid);
+      return;
+    }
     const feedback: PostActivityFeedback = {
-      participantId: participantCode.trim(),
+      participantId: validation.participant!.participantCode,
       activityId: activity.activityId,
       sessionNumber: activity.sessionNumber,
       siteCode: activity.siteCode,
@@ -73,7 +80,8 @@ export default function FeedbackScreen() {
         other: other.trim(),
       },
       submittedAt: new Date().toISOString(),
-      questionnaireVersion: "v3",
+      questionnaireVersion: PROTOTYPE_QUESTIONNAIRE.version,
+      questionnaireStatus: PROTOTYPE_QUESTIONNAIRE.status,
     };
     const result = await researchFeedbackRepository.submitFeedback(feedback);
     if (result.duplicate) {
@@ -105,6 +113,7 @@ export default function FeedbackScreen() {
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.title}>{labels.title}</Text>
         <Text style={styles.body}>{labels.explanation}</Text>
+        <Text style={styles.notice}>{labels.questionnaire}</Text>
         <View style={styles.infoCard}>
           <Text style={styles.infoTitle}>{language === "en-US" ? "Activity Information" : "本次活動資訊"}</Text>
           <Text style={styles.infoText}>{language === "en-US" ? "Activity" : "活動編號"}：{activity.activityId}</Text>

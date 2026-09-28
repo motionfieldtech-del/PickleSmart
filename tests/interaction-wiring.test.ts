@@ -11,6 +11,35 @@ const playerDirectorySource = readFileSync("app/player-directory.tsx", "utf8");
 const mobileScreenSources = [homeSource, groupingSource, rotationSource];
 
 describe("主要操作入口繫結", () => {
+  it("首頁今日分組入口使用 roster confirmation guard", () => {
+    expect(homeSource).toContain("canProceedAfterRosterConfirmation");
+    expect(homeSource).toMatch(/canProceedAfterRosterConfirmation[\s\S]*router\.push\("\/grouping" as never\)/);
+  });
+
+  it("首頁輪轉排程入口使用 roster confirmation guard", () => {
+    expect(homeSource).toContain("canProceedAfterRosterConfirmation");
+    expect(homeSource).toMatch(/canProceedAfterRosterConfirmation[\s\S]*router\.push\("\/rotation" as never\)/);
+  });
+
+  it("首頁 Guard 被阻止時使用集中管理的提示訊息", () => {
+    expect(homeSource).toContain("getRosterConfirmationGuardMessage");
+  });
+
+  it("首頁 Guard 失敗時保留返回今日名單操作", () => {
+    expect(homeSource).toContain('router.push("/grouping" as never)');
+    expect(homeSource).toContain("getRosterConfirmationGuardMessage");
+  });
+
+  it("首頁 Guard 接線仍以 rosterConfirmed 為唯一狀態來源", () => {
+    expect(homeSource).toContain("rosterConfirmed");
+    expect(homeSource).not.toContain("todayConfirmed");
+  });
+
+  it("首頁兩個正式入口都保留 router push 目標", () => {
+    expect(homeSource).toContain('router.push("/grouping" as never)');
+    expect(homeSource).toContain('router.push("/rotation" as never)');
+  });
+
   it("首頁的參加、今日分組與輪轉排程入口皆已連接", () => {
     expect(homeSource).toContain('testID="attendance-button"');
     expect(homeSource).toContain("beginCheckIn()");
@@ -46,10 +75,22 @@ describe("主要操作入口繫結", () => {
     expect(groupingSource).toContain("disabled={isRosterConfirmed || !hasMinimumRosterSize}");
     expect(groupingSource).toContain("至少需要 2 位球友已報到");
     expect(groupingSource).toContain("自覺用力程度（RPE）");
+    expect(groupingSource).toContain("Borg 自覺用力度量表（RPE）");
+    expect(groupingSource).toContain("RPE × 10 ≈ 心率（bpm）");
+    expect(groupingSource).toContain("心跳數約 130 bpm，RPE 約 13。");
+    expect(groupingSource).not.toContain("heartRate");
+    expect(groupingSource).not.toContain("estimatedHeartRate");
+    expect(groupingSource).not.toContain("calculatedHeartRate");
     expect(groupingSource).toContain("Array.from({ length: 15 }, (_, index) => index + 6)");
     expect(groupingSource).toContain('testID={`rpe-${player.id}-${rpe}`}');
     expect(groupingSource).toContain("活動負荷：{player.activityLoadLevel}");
     expect(groupingSource).toContain("尚未填寫");
+  });
+
+  it("名單確認後仍可填寫 RPE，確認分組後才鎖定 RPE", () => {
+    expect(groupingSource).toContain("groupingConfirmed");
+    expect(groupingSource).toContain("disabled={groupingConfirmed}");
+    expect(groupingSource).not.toContain("RpeSelector player={player} disabled={isRosterConfirmed}");
   });
 
   it("輪轉排程頁具備下一輪、完整排程與重新產生操作", () => {

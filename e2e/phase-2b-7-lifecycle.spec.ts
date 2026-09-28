@@ -1,0 +1,115 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const mobileViewport = { width: 390, height: 844 };
+
+async function resetBrowserState(page: Page) {
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await page.evaluate(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+  await page.reload({ waitUntil: "domcontentloaded" });
+}
+
+async function addPlayers(page: Page, count: number) {
+  for (let index = 1; index <= count; index += 1) {
+    await page.getByTestId("roster-add-player-button").click();
+    await page.getByPlaceholder("請輸入姓名").fill(`E2E 球友 ${index}`);
+    await page.getByTestId("roster-add-and-checkin-button").click();
+  }
+}
+
+async function confirmRoster(page: Page) {
+  await page.getByTestId("confirm-roster-button").click();
+  await expect(page.getByText("名單已確認，可開始分組。", { exact: true })).toBeVisible();
+}
+
+test.describe("Phase 2B-7 browser lifecycle", () => {
+  test.use({ viewport: mobileViewport });
+
+  test.beforeEach(async ({ page }) => {
+    await resetBrowserState(page);
+  });
+
+  test("blocks direct grouping and rotation navigation before confirmations", async ({ page }) => {
+    await page.goto("/grouping", { waitUntil: "domcontentloaded" });
+    await expect(page.getByTestId("grouping-roster-guard-back-button")).toBeVisible();
+    await expect(page.getByText("尚未完成今日確認", { exact: true })).toBeVisible();
+    await expect(page).toHaveURL(/\/grouping$/);
+
+    await page.goto("/rotation", { waitUntil: "domcontentloaded" });
+    await expect(page.getByTestId("rotation-roster-guard-back-button")).toBeVisible();
+    await expect(page.getByText("尚未完成今日確認", { exact: true })).toBeVisible();
+    await expect(page).toHaveURL(/\/rotation$/);
+  });
+
+  test("completes roster, grouping, four rounds, activity completion and reset", async ({ page }) => {
+    await expect(page.getByTestId("roster-button")).toBeVisible();
+    await page.getByRole("button", { name: "今日名單／報到" }).click();
+    await expect(page).toHaveURL(/\/roster$/);
+    await addPlayers(page, 8);
+    await confirmRoster(page);
+    await page.getByTestId("go-grouping-button").click();
+    await expect(page).toHaveURL(/\/grouping$/);
+    await expect(page.getByTestId("rpe-guest-1-13")).toBeEnabled();
+    await page.getByTestId("rpe-guest-1-13").click();
+    await expect(page.getByText("RPE: 13", { exact: true })).toBeVisible();
+
+    await expect(page.getByTestId("smart-grouping-button")).toBeEnabled();
+    await page.getByTestId("smart-grouping-button").click();
+    await expect(page.getByTestId("confirm-grouping-button")).toBeVisible();
+
+    await page.getByTestId("confirm-grouping-button").click();
+    await expect(page.getByTestId("go-rotation-button")).toBeVisible();
+    await page.getByTestId("go-rotation-button").click();
+    await expect(page).toHaveURL(/\/rotation$/);
+
+    for (let round = 1; round <= 4; round += 1) {
+      await expect(page.getByText(`第 ${round} 輪`, { exact: true })).toBeVisible();
+      await page.getByTestId("complete-round-button").click();
+      await page.getByTestId("confirm-round-completion-button").click();
+      if (round < 4) {
+        await page.getByTestId("next-round-button").click();
+      }
+    }
+
+    await expect(page.getByTestId("end-match-button")).toBeEnabled();
+    await page.getByTestId("end-match-button").click();
+    await page.getByTestId("web-confirm-end-match-button").click();
+    await page.getByTestId("keep-players-button").click();
+
+    await expect(page).toHaveURL(/\/activity-complete$/);
+    await expect(page.getByText("本次比賽已結束", { exact: true })).toBeVisible();
+    await expect(page.getByText("4 輪", { exact: true })).toBeVisible();
+
+    await page.getByTestId("activity-complete-home-button").click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByText("今日參加人數", { exact: true }).last()).toBeVisible();
+    await expect(page.getByLabel("目前 0 位球友已參加").last()).toBeVisible();
+  });
+
+  test("restores roster confirmation after browser refresh", async ({ page }) => {
+    await expect(page.getByTestId("roster-button")).toBeVisible();
+    await page.getByRole("button", { name: "今日名單／報到" }).click();
+    await expect(page).toHaveURL(/\/roster$/);
+    await addPlayers(page, 2);
+    await confirmRoster(page);
+
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect(page.getByText("名單已確認，可開始分組。", { exact: true })).toBeVisible();
+    await expect(page.getByTestId("go-grouping-button")).toBeVisible();
+  });
+
+  test("keeps feedback, Demo and Player Directory routes independent", async ({ page }) => {
+    await page.goto("/feedback/e2e-token", { waitUntil: "domcontentloaded" });
+    await expect(page.getByText("此回饋連結不存在或已失效。", { exact: true })).toBeVisible();
+    await expect(page.getByText("尚未完成今日名單確認", { exact: true })).not.toBeVisible();
+
+    await page.goto("/demo", { waitUntil: "domcontentloaded" });
+    await expect(page.getByTestId("demo-12-players-button")).toBeVisible();
+
+    await page.goto("/player-directory", { waitUntil: "domcontentloaded" });
+    await expect(page.getByText("球友資料", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText("尚未完成今日確認", { exact: true })).not.toBeVisible();
+  });
+});

@@ -4,7 +4,11 @@ import { useMemo, useState, type ComponentProps } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { ScreenContainer } from "@/components/screen-container";
-import { useActivitySession } from "@/lib/activity-session";
+import {
+  canProceedAfterRosterConfirmation,
+  getRosterConfirmationGuardMessage,
+  useActivitySession,
+} from "@/lib/activity-session";
 import { createSmartGroups, type GroupingResult, type Player, type SmartGroup } from "@/lib/grouping";
 import { prepareGroupingPlayers } from "@/lib/grouping-preparation";
 import { translateActivityLoad, useI18n } from "@/lib/i18n";
@@ -126,6 +130,7 @@ export default function GroupingScreen() {
     setPlayerRpe,
     todayPlayers,
     rosterConfirmed,
+    groupingConfirmed,
     confirmRoster,
     clearGroupingConfirmation,
     confirmGrouping,
@@ -141,6 +146,7 @@ export default function GroupingScreen() {
   const checkedInPlayers = useMemo(() => todayPlayers.filter((player) => checkedInPlayerIds.includes(player.id)), [checkedInPlayerIds, todayPlayers]);
   const restingPlayer = useMemo(() => checkedInPlayers.find((player) => player.id === restingPlayerId) ?? null, [checkedInPlayers, restingPlayerId]);
   const hasMinimumRosterSize = checkedInPlayers.length >= 2;
+  const isRosterRouteAllowed = canProceedAfterRosterConfirmation({ rosterConfirmed });
   const isRosterConfirmed = rosterConfirmed && hasMinimumRosterSize;
   const isUnderCapacity = checkedInPlayers.length < 12;
   const isOddPlayerCount = checkedInPlayers.length % 2 !== 0;
@@ -206,6 +212,28 @@ export default function GroupingScreen() {
     );
   };
 
+  if (!isRosterRouteAllowed) {
+    const guardMessage = getRosterConfirmationGuardMessage();
+    return (
+      <ScreenContainer edges={["top", "bottom", "left", "right"]}>
+        <View style={styles.guardContainer}>
+          <MaterialCommunityIcons color="#9B6200" name="alert-circle-outline" size={42} />
+          <Text style={styles.guardTitle}>{guardMessage.title}</Text>
+          <Text style={styles.guardMessage}>{guardMessage.message}</Text>
+          <Pressable
+            accessibilityLabel={guardMessage.actionLabel}
+            accessibilityRole="button"
+            onPress={() => router.replace("/" as never)}
+            style={({ pressed }) => [styles.guardButton, pressed && styles.buttonPressed]}
+            testID="grouping-roster-guard-back-button"
+          >
+            <Text style={styles.guardButtonText}>{guardMessage.actionLabel}</Text>
+          </Pressable>
+        </View>
+      </ScreenContainer>
+    );
+  }
+
   const handleBack = () => {
     if (workflowStarted && !isConfirmed) {
       Alert.alert("離開今日流程？", "目前的報到或分組進度只保留在此裝置本次操作中。", [
@@ -251,11 +279,22 @@ export default function GroupingScreen() {
               </View>
             </View>
 
+            <View style={styles.rpeGuideCard}>
+              <View style={styles.rpeGuideHeader}>
+                <MaterialCommunityIcons color="#0F766E" name="heart-pulse" size={22} />
+                <Text style={styles.rpeGuideTitle}>Borg 自覺用力度量表（RPE）</Text>
+              </View>
+              <Text style={styles.rpeGuideText}>可參考心跳數作為自我感受的輔助基準：</Text>
+              <Text style={styles.rpeGuideFormula}>RPE × 10 ≈ 心率（bpm）</Text>
+              <Text style={styles.rpeGuideText}>例如：心跳數約 130 bpm，RPE 約 13。</Text>
+              <Text style={styles.rpeGuideNote}>以上僅供自我感受參考，實際心率與 RPE 可能因個人狀況而不同。</Text>
+            </View>
+
             <View style={styles.rosterGroup}>
               {todayPlayers.map((player) => (
                 <View key={player.id} style={styles.checkInRow}>
                   <PlayerCard player={player} status={checkedInPlayerIds.includes(player.id) ? "已報到" : "未報到"} />
-                  <RpeSelector player={player} disabled={isRosterConfirmed} onSelect={(rpe) => setPlayerRpe(player.id, rpe)} tr={tr} language={language} />
+                  <RpeSelector player={player} disabled={groupingConfirmed} onSelect={(rpe) => setPlayerRpe(player.id, rpe)} tr={tr} language={language} />
                   <Pressable
                     accessibilityLabel={`${player.name}${checkedInPlayerIds.includes(player.id) ? "已報到" : "報到"}`}
                     accessibilityRole="button"
@@ -692,6 +731,44 @@ const styles = StyleSheet.create({
     marginHorizontal: 14,
     padding: 12,
   },
+  rpeGuideCard: {
+    backgroundColor: "#F0F7F4",
+    borderColor: "#CFE2DB",
+    borderRadius: 17,
+    borderWidth: 1,
+    gap: 6,
+    padding: 15,
+  },
+  rpeGuideHeader: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 8,
+  },
+  rpeGuideTitle: {
+    color: "#17312D",
+    flex: 1,
+    fontSize: 18,
+    fontWeight: "800",
+    lineHeight: 25,
+  },
+  rpeGuideText: {
+    color: "#315D55",
+    fontSize: 15,
+    fontWeight: "600",
+    lineHeight: 22,
+  },
+  rpeGuideFormula: {
+    color: "#0F766E",
+    fontSize: 20,
+    fontWeight: "800",
+    lineHeight: 28,
+  },
+  rpeGuideNote: {
+    color: "#5D716D",
+    fontSize: 13,
+    fontWeight: "600",
+    lineHeight: 19,
+  },
   rpeHeader: {
     alignItems: "center",
     flexDirection: "row",
@@ -1049,6 +1126,41 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: "800",
     lineHeight: 24,
+  },
+  guardContainer: {
+    alignItems: "center",
+    flex: 1,
+    gap: 14,
+    justifyContent: "center",
+    padding: 24,
+  },
+  guardTitle: {
+    color: "#684900",
+    fontSize: 26,
+    fontWeight: "800",
+    lineHeight: 34,
+    textAlign: "center",
+  },
+  guardMessage: {
+    color: "#785300",
+    fontSize: 17,
+    fontWeight: "600",
+    lineHeight: 25,
+    textAlign: "center",
+  },
+  guardButton: {
+    alignItems: "center",
+    backgroundColor: "#0F766E",
+    borderRadius: 16,
+    justifyContent: "center",
+    minHeight: 58,
+    paddingHorizontal: 20,
+  },
+  guardButtonText: {
+    color: "#FFFFFF",
+    fontSize: 18,
+    fontWeight: "800",
+    lineHeight: 25,
   },
   notice: {
     alignItems: "center",

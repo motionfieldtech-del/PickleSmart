@@ -12,7 +12,11 @@ import {
 
 import { ScreenContainer } from "@/components/screen-container";
 import { getParticipantCount } from "@/lib/attendance";
-import { useActivitySession } from "@/lib/activity-session";
+import {
+  canProceedAfterRosterConfirmation,
+  getRosterConfirmationGuardMessage,
+  useActivitySession,
+} from "@/lib/activity-session";
 import { useI18n } from "@/lib/i18n";
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
@@ -58,6 +62,7 @@ export default function HomeScreen() {
   const [guestSkillLevel, setGuestSkillLevel] = useState(3);
   const [guestGender, setGuestGender] = useState<"女" | "男">("女");
   const [notice, setNotice] = useState("歡迎使用 PickleSmart");
+  const [showRosterGuardAction, setShowRosterGuardAction] = useState(false);
 
   useEffect(() => {
     if (!notice) {
@@ -69,6 +74,7 @@ export default function HomeScreen() {
   }, [notice]);
 
   const handleAttendance = () => {
+    setShowRosterGuardAction(false);
     if (rosterConfirmed) {
       setNotice(tr("今日名單已確認；請由主持人返回分組流程後再調整球員名單。"));
       return;
@@ -92,7 +98,28 @@ export default function HomeScreen() {
   };
 
   const showComingSoon = (feature: string) => {
+    setShowRosterGuardAction(false);
     setNotice(`${tr(feature)}${tr("功能將在下一階段開放。")}`);
+  };
+
+  const handleGroupingNavigation = () => {
+    if (!canProceedAfterRosterConfirmation({ rosterConfirmed })) {
+      const guardMessage = getRosterConfirmationGuardMessage();
+      setNotice(`${guardMessage.title}：${guardMessage.message}`);
+      setShowRosterGuardAction(true);
+      return;
+    }
+    router.push("/grouping" as never);
+  };
+
+  const handleRotationNavigation = () => {
+    if (!canProceedAfterRosterConfirmation({ rosterConfirmed })) {
+      const guardMessage = getRosterConfirmationGuardMessage();
+      setNotice(`${guardMessage.title}：${guardMessage.message}`);
+      setShowRosterGuardAction(true);
+      return;
+    }
+    router.push("/rotation" as never);
   };
 
   return (
@@ -263,16 +290,23 @@ export default function HomeScreen() {
         <Text style={styles.sectionTitle}>{tr("快速功能")}</Text>
         <View style={styles.actionsGroup}>
           <ActionButton
+            description={tr("查看今日球友、報到並確認名單")}
+            icon="clipboard-account-outline"
+            onPress={() => router.push("/roster" as never)}
+            testID="roster-button"
+            title={tr("今日名單／報到")}
+          />
+          <ActionButton
             description={tr("查看今日分組功能入口")}
             icon="account-group-outline"
-            onPress={() => router.push("/grouping" as never)}
+            onPress={handleGroupingNavigation}
             testID="grouping-button"
             title={tr("今日分組")}
           />
           <ActionButton
             description={tr("查看輪轉排程功能入口")}
             icon="sync"
-            onPress={() => router.push("/rotation" as never)}
+            onPress={handleRotationNavigation}
             testID="rotation-button"
             title={tr("輪轉排程")}
           />
@@ -295,6 +329,16 @@ export default function HomeScreen() {
         <View accessibilityLiveRegion="polite" style={[styles.notice, !notice && styles.noticeHidden]}>
           <MaterialCommunityIcons color="#0F766E" name="information-outline" size={20} />
           <Text style={styles.noticeText}>{tr(notice)}</Text>
+          {showRosterGuardAction ? (
+            <Pressable
+              accessibilityLabel={getRosterConfirmationGuardMessage().actionLabel}
+              accessibilityRole="button"
+              onPress={() => router.push("/grouping" as never)}
+              style={({ pressed }) => [styles.noticeAction, pressed && styles.buttonPressed]}
+            >
+              <Text style={styles.noticeActionText}>{getRosterConfirmationGuardMessage().actionLabel}</Text>
+            </Pressable>
+          ) : null}
         </View>
 
         <View accessibilityLabel="程式開發者：陳品言" style={styles.developerCredit}>
@@ -671,6 +715,20 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "600",
     lineHeight: 20,
+  },
+  noticeAction: {
+    borderColor: "#0F766E",
+    borderRadius: 9,
+    borderWidth: 1,
+    minHeight: 36,
+    justifyContent: "center",
+    paddingHorizontal: 10,
+  },
+  noticeActionText: {
+    color: "#0F766E",
+    fontSize: 13,
+    fontWeight: "800",
+    lineHeight: 18,
   },
   developerCredit: {
     alignItems: "center",

@@ -4,7 +4,12 @@ import { useMemo, useState, type ComponentProps } from "react";
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { ScreenContainer } from "@/components/screen-container";
-import { canEnterNextRound, useActivitySession } from "@/lib/activity-session";
+import {
+  canEnterNextRound,
+  canProceedAfterRosterConfirmation,
+  getRosterConfirmationGuardMessage,
+  useActivitySession,
+} from "@/lib/activity-session";
 import type { Player } from "@/lib/grouping";
 import { createSmartRotationSchedule, type CourtAssignment, type RotationRound } from "@/lib/rotation";
 import { useI18n } from "@/lib/i18n";
@@ -93,6 +98,7 @@ export default function RotationScreen() {
   const { tr } = useI18n();
   const {
     groupingConfirmed,
+    rosterConfirmed,
     completedRoundNumbers,
     completeActivity,
     confirmRoundComplete,
@@ -111,6 +117,8 @@ export default function RotationScreen() {
   const [notice, setNotice] = useState("輪轉排程會使用今日正式活動中本輪上場的球友。");
 
   const checkedInPlayers = useMemo(() => todayPlayers.filter((player) => checkedInPlayerIds.includes(player.id)), [checkedInPlayerIds, todayPlayers]);
+  const isRosterRouteAllowed = canProceedAfterRosterConfirmation({ rosterConfirmed });
+  const isGroupingRouteAllowed = isRosterRouteAllowed && groupingConfirmed;
   const isRotationReady = checkedInPlayers.length >= 8 && checkedInPlayers.length <= 16;
   const schedule = useMemo(() => {
     if (!isRotationReady) {
@@ -227,6 +235,49 @@ export default function RotationScreen() {
     }
     router.replace("/");
   };
+
+  if (!isRosterRouteAllowed) {
+    const guardMessage = getRosterConfirmationGuardMessage();
+    return (
+      <ScreenContainer edges={["top", "bottom", "left", "right"]}>
+        <View style={styles.guardContainer}>
+          <MaterialCommunityIcons color="#9B6200" name="alert-circle-outline" size={42} />
+          <Text style={styles.guardTitle}>{guardMessage.title}</Text>
+          <Text style={styles.guardMessage}>{guardMessage.message}</Text>
+          <Pressable
+            accessibilityLabel={guardMessage.actionLabel}
+            accessibilityRole="button"
+            onPress={() => router.replace("/" as never)}
+            style={({ pressed }) => [styles.guardButton, pressed && styles.buttonPressed]}
+            testID="rotation-roster-guard-back-button"
+          >
+            <Text style={styles.guardButtonText}>{guardMessage.actionLabel}</Text>
+          </Pressable>
+        </View>
+      </ScreenContainer>
+    );
+  }
+
+  if (!isGroupingRouteAllowed) {
+    return (
+      <ScreenContainer edges={["top", "bottom", "left", "right"]}>
+        <View style={styles.guardContainer} testID="rotation-grouping-guard">
+          <MaterialCommunityIcons color="#9B6200" name="alert-circle-outline" size={42} />
+          <Text style={styles.guardTitle}>尚未完成分組確認</Text>
+          <Text style={styles.guardMessage}>請先完成智慧分組並確認分組結果，才能進入輪轉排程。</Text>
+          <Pressable
+            accessibilityLabel="返回今日分組"
+            accessibilityRole="button"
+            onPress={() => router.replace("/grouping" as never)}
+            style={({ pressed }) => [styles.guardButton, pressed && styles.buttonPressed]}
+            testID="rotation-grouping-guard-back-button"
+          >
+            <Text style={styles.guardButtonText}>返回今日分組</Text>
+          </Pressable>
+        </View>
+      </ScreenContainer>
+    );
+  }
 
   return (
     <ScreenContainer edges={["top", "bottom", "left", "right"]}>
@@ -1003,6 +1054,41 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: "800",
     lineHeight: 22,
+  },
+  guardContainer: {
+    alignItems: "center",
+    flex: 1,
+    gap: 14,
+    justifyContent: "center",
+    padding: 24,
+  },
+  guardTitle: {
+    color: "#684900",
+    fontSize: 26,
+    fontWeight: "800",
+    lineHeight: 34,
+    textAlign: "center",
+  },
+  guardMessage: {
+    color: "#785300",
+    fontSize: 17,
+    fontWeight: "600",
+    lineHeight: 25,
+    textAlign: "center",
+  },
+  guardButton: {
+    alignItems: "center",
+    backgroundColor: "#0F766E",
+    borderRadius: 16,
+    justifyContent: "center",
+    minHeight: 58,
+    paddingHorizontal: 20,
+  },
+  guardButtonText: {
+    color: "#FFFFFF",
+    fontSize: 18,
+    fontWeight: "800",
+    lineHeight: 25,
   },
   notice: {
     alignItems: "flex-start",

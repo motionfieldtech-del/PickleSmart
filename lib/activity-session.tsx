@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 
 import { classifyActivityLoad } from "./activity-load";
 import type { Player } from "./grouping";
-import { createFeedbackToken, createResearchActivity, type ResearchActivity } from "./research-types";
+import { createResearchActivity, type ResearchActivity, type ResearchActivityInput } from "./research-types";
 import { researchFeedbackRepository } from "./research-feedback-repository";
 
 export type NewPlayerDetails = Pick<Player, "name" | "skillLevel" | "gender">;
@@ -32,7 +32,28 @@ export type ActivitySessionState = {
   restingPlayerId: string | null;
   completedActivitySummary: CompletedActivitySummary | null;
   completedResearchActivity: ResearchActivity | null;
+  researchActivityConfig: ResearchActivityInput | null;
 };
+
+export type RosterConfirmationGuardMessage = {
+  title: "尚未完成今日確認";
+  message: "請先完成今日名單確認，才能進入下一步。";
+  actionLabel: "返回今日名單";
+};
+
+/** 今日名單確認是正式流程前進的唯一條件；不以報到、RPE 或分組狀態替代。 */
+export function canProceedAfterRosterConfirmation(session: Pick<ActivitySessionState, "rosterConfirmed">): boolean {
+  return session.rosterConfirmed === true;
+}
+
+/** 集中管理今日名單尚未確認時的使用者提示。 */
+export function getRosterConfirmationGuardMessage(): RosterConfirmationGuardMessage {
+  return {
+    title: "尚未完成今日確認",
+    message: "請先完成今日名單確認，才能進入下一步。",
+    actionLabel: "返回今日名單",
+  };
+}
 
 /** 正式活動只由真實球友建立；不會載入任何示範 NPC。 */
 export function createInitialActivitySession(initialPlayers: Player[] = [], savedPlayers: Player[] = []): ActivitySessionState {
@@ -48,6 +69,7 @@ export function createInitialActivitySession(initialPlayers: Player[] = [], save
     restingPlayerId: null,
     completedActivitySummary: null,
     completedResearchActivity: null,
+    researchActivityConfig: null,
   };
 }
 
@@ -136,6 +158,9 @@ export function restoreActivitySession(value: unknown): ActivitySessionState {
     completedResearchActivity: stored.completedResearchActivity && typeof stored.completedResearchActivity === "object"
       ? stored.completedResearchActivity as ResearchActivity
       : null,
+    researchActivityConfig: stored.researchActivityConfig && typeof stored.researchActivityConfig === "object"
+      ? stored.researchActivityConfig as ResearchActivityInput
+      : null,
   });
 }
 
@@ -183,7 +208,7 @@ function mergeSavedPlayers(existingPlayers: Player[], playersToKeep: Player[]) {
 export function settleCompletedActivity(session: ActivitySessionState, choice: ActivityEndChoice) {
   const newPlayers = getNewPlayersThisSession(session);
   const savedPlayers = choice === "keep" ? mergeSavedPlayers(session.savedPlayers, newPlayers) : session.savedPlayers;
-  const researchActivity = createResearchActivity({ feedbackToken: createFeedbackToken() });
+  const researchActivity = session.researchActivityConfig ? createResearchActivity(session.researchActivityConfig) : null;
   const summary: CompletedActivitySummary = {
     participantCount: session.todayPlayers.length,
     completedRoundCount: session.completedRoundNumbers.length,
@@ -214,6 +239,7 @@ type ActivitySessionContextValue = ActivitySessionState & {
   confirmRoundComplete: (roundNumber: number) => void;
   clearRoundProgress: () => void;
   completeActivity: (choice: ActivityEndChoice) => void;
+  configureResearchActivity: (config: ResearchActivityInput) => void;
   clearCompletedActivitySummary: () => void;
   resetWorkflow: () => void;
 };
@@ -374,6 +400,10 @@ export function ActivitySessionProvider({ children }: PropsWithChildren) {
     });
   }, []);
 
+  const configureResearchActivity = useCallback((config: ResearchActivityInput) => {
+    setSession((current) => ({ ...current, researchActivityConfig: config }));
+  }, []);
+
   const clearCompletedActivitySummary = useCallback(() => {
     setSession((current) => ({ ...current, completedActivitySummary: null }));
   }, []);
@@ -399,10 +429,11 @@ export function ActivitySessionProvider({ children }: PropsWithChildren) {
       confirmRoundComplete,
       clearRoundProgress,
       completeActivity,
+      configureResearchActivity,
       clearCompletedActivitySummary,
       resetWorkflow,
     }),
-    [addGuestPlayer, addSavedPlayerToActivity, beginCheckIn, checkInPlayer, clearCompletedActivitySummary, clearGroupingConfirmation, clearRoundProgress, completeActivity, confirmGrouping, confirmRoster, confirmRoundComplete, newPlayersThisSession, resetWorkflow, selectRestingPlayer, session, setPlayerRpe],
+    [addGuestPlayer, addSavedPlayerToActivity, beginCheckIn, checkInPlayer, clearCompletedActivitySummary, clearGroupingConfirmation, clearRoundProgress, completeActivity, configureResearchActivity, confirmGrouping, confirmRoster, confirmRoundComplete, newPlayersThisSession, resetWorkflow, selectRestingPlayer, session, setPlayerRpe],
   );
 
   return <ActivitySessionContext.Provider value={value}>{children}</ActivitySessionContext.Provider>;

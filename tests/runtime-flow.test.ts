@@ -1,0 +1,112 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+import {
+  canEnterNextRound,
+  canProceedAfterRosterConfirmation,
+  createGuestPlayer,
+  createInitialActivitySession,
+  recordCheckIn,
+  restoreActivitySession,
+  settleCompletedActivity,
+} from "../lib/activity-session";
+import { createDemoPlayers } from "../lib/demo-session";
+import type { Player } from "../lib/grouping";
+
+function player(id: string, name = id): Player {
+  return { id, name, skillLevel: 3, gender: "男", status: "已報到", previousGroup: "A" };
+}
+
+describe("Phase 2B-6 runtime flow contracts", () => {
+  it("allows grouping only after roster confirmation and rotation only after grouping confirmation", () => {
+    expect(canProceedAfterRosterConfirmation({ rosterConfirmed: false })).toBe(false);
+    expect(canProceedAfterRosterConfirmation({ rosterConfirmed: true })).toBe(true);
+    const groupingSource = readFileSync("app/grouping.tsx", "utf8");
+    const rotationSource = readFileSync("app/rotation.tsx", "utf8");
+    expect(groupingSource).toContain("canProceedAfterRosterConfirmation");
+    expect(rotationSource).toContain("const isGroupingRouteAllowed = isRosterRouteAllowed && groupingConfirmed;");
+  });
+
+  it("blocks direct rotation navigation for each incomplete confirmation state", () => {
+    const rotationSource = readFileSync("app/rotation.tsx", "utf8");
+    expect(rotationSource).toContain("if (!isRosterRouteAllowed)");
+    expect(rotationSource).toContain("if (!isGroupingRouteAllowed)");
+    expect(rotationSource).toContain("尚未完成分組確認");
+  });
+
+  it("progresses through rounds only after the current round is confirmed", () => {
+    let completedRoundNumbers: number[] = [];
+    for (const roundNumber of [1, 2, 3, 4]) {
+      expect(canEnterNextRound(completedRoundNumbers, roundNumber)).toBe(false);
+      completedRoundNumbers = [...completedRoundNumbers, roundNumber];
+      if (roundNumber < 4) expect(canEnterNextRound(completedRoundNumbers, roundNumber)).toBe(true);
+    }
+    expect(completedRoundNumbers).toEqual([1, 2, 3, 4]);
+  });
+
+  it("completes an activity and resets the next session workflow state", () => {
+    const existing = player("saved-1", "既有球友");
+    const current = {
+      ...createInitialActivitySession([], [existing]),
+      todayPlayers: [existing], checkedInPlayerIds: [existing.id], rosterConfirmed: true,
+      groupingConfirmed: true, completedRoundNumbers: [1, 2, 3, 4], restingPlayerId: existing.id,
+    };
+    const settled = settleCompletedActivity(current, "keep");
+    expect(settled.summary).toEqual({ participantCount: 1, completedRoundCount: 4, groupingCompleted: true, status: "已完成" });
+    expect(settled.nextSession.todayPlayers).toEqual([]);
+    expect(settled.nextSession.rosterConfirmed).toBe(false);
+    expect(settled.nextSession.groupingConfirmed).toBe(false);
+    expect(settled.nextSession.completedRoundNumbers).toEqual([]);
+    expect(settled.nextSession.restingPlayerId).toBeNull();
+  });
+
+  it("restores valid confirmation state and normalizes invalid confirmation state", () => {
+    const first = player("p-1");
+    const second = player("p-2");
+    const valid = restoreActivitySession({ todayPlayers: [first, second], checkedInPlayerIds: [first.id, second.id], rosterConfirmed: true, groupingConfirmed: true, completedRoundNumbers: [1, 2], restingPlayerId: first.id });
+    expect(valid.rosterConfirmed).toBe(true);
+    expect(valid.groupingConfirmed).toBe(true);
+    expect(valid.completedRoundNumbers).toEqual([1, 2]);
+    expect(valid.restingPlayerId).toBe(first.id);
+    const invalid = restoreActivitySession({ todayPlayers: [first], checkedInPlayerIds: [first.id], rosterConfirmed: true, groupingConfirmed: true, completedRoundNumbers: [1, 2], restingPlayerId: first.id });
+    expect(invalid.rosterConfirmed).toBe(false);
+    expect(invalid.groupingConfirmed).toBe(false);
+    expect(invalid.completedRoundNumbers).toEqual([]);
+    expect(invalid.restingPlayerId).toBeNull();
+  });
+
+  it("keeps valid RPE data independent from flow confirmation", () => {
+    const p1 = { ...player("p-1"), rpe: 13, activityLoadLevel: "L3" as const };
+    const restored = restoreActivitySession({ todayPlayers: [p1], checkedInPlayerIds: [], rosterConfirmed: false, groupingConfirmed: false });
+    expect(restored.todayPlayers[0]).toEqual(expect.objectContaining({ rpe: 13, activityLoadLevel: "L3" }));
+    expect(restored.rosterConfirmed).toBe(false);
+    expect(restored.groupingConfirmed).toBe(false);
+  });
+
+  it("keeps check-in independent until confirmRoster is explicitly applied", () => {
+    const initial = createInitialActivitySession();
+    const first = createGuestPlayer([], { name: "球友一", skillLevel: 3, gender: "男" });
+    const second = createGuestPlayer([first], { name: "球友二", skillLevel: 3, gender: "女" });
+    const checkedInPlayerIds = recordCheckIn(recordCheckIn(initial.checkedInPlayerIds, first.id), second.id);
+    expect(checkedInPlayerIds).toEqual([first.id, second.id]);
+    expect(initial.rosterConfirmed).toBe(false);
+    expect(canProceedAfterRosterConfirmation(initial)).toBe(false);
+  });
+
+  it("keeps research feedback independent from roster and grouping confirmation", () => {
+    const feedbackSource = readFileSync("app/feedback/[token].tsx", "utf8");
+    expect(feedbackSource).not.toContain("rosterConfirmed");
+    expect(feedbackSource).not.toContain("groupingConfirmed");
+    expect(feedbackSource).toContain("useLocalSearchParams");
+  });
+
+  it("keeps Demo and Player Directory independent from the formal activity Guard", () => {
+    const demoSource = readFileSync("app/demo.tsx", "utf8");
+    const directorySource = readFileSync("app/player-directory.tsx", "utf8");
+    expect(createDemoPlayers(12).every((demoPlayer) => demoPlayer.id.startsWith("demo-"))).toBe(true);
+    expect(demoSource).not.toContain("canProceedAfterRosterConfirmation");
+    expect(demoSource).not.toContain("useActivitySession");
+    expect(directorySource).not.toContain("canProceedAfterRosterConfirmation");
+    expect(directorySource).not.toContain("getRosterConfirmationGuardMessage");
+  });
+});

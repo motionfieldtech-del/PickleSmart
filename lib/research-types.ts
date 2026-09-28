@@ -1,5 +1,6 @@
 export type ResearchCondition = "traditional" | "smart";
 export type ConsentStatus = "not_collected" | "consented" | "declined";
+export type QuestionnaireStatus = "prototype" | "configured";
 
 export type ResearchParticipant = {
   id: string;
@@ -14,8 +15,12 @@ export type ResearchActivity = {
   condition: ResearchCondition;
   activityDate: string;
   sessionNumber: number;
-  feedbackToken: string | null;
+  feedbackToken: string;
   researchBatch: string;
+};
+
+export type ResearchActivityInput = Omit<ResearchActivity, "feedbackToken"> & {
+  feedbackToken?: string | null;
 };
 
 export type ResearchSession = {
@@ -27,6 +32,8 @@ export type ResearchSession = {
   activityDate: string;
 };
 
+export type ResearchFeedbackAnswers = Record<string, string>;
+
 export type PostActivityFeedback = {
   participantId: string;
   activityId: string;
@@ -35,22 +42,35 @@ export type PostActivityFeedback = {
   condition: ResearchCondition;
   rpe: number;
   activityLoadLevel: string;
-  feedbackAnswers: {
-    fatigue: string;
-    groupingSatisfaction: string;
-    waitingTimeSatisfaction: string;
-    fairnessPerception: string;
-    rotationSatisfaction: string;
-    reParticipationIntent: string;
-    other: string;
-  };
+  feedbackAnswers: ResearchFeedbackAnswers;
   submittedAt: string;
-  questionnaireVersion: "v3";
+  questionnaireVersion: string;
+  questionnaireStatus: QuestionnaireStatus;
 };
 
 export type FeedbackActivityRecord = {
   activity: ResearchActivity;
   submittedParticipantIds: string[];
+};
+
+/** 正式題目尚未接入；此 definition 僅描述可插入題目的 contract。 */
+export type ResearchQuestionnaireDefinition = {
+  version: string;
+  status: QuestionnaireStatus;
+  questions: Array<{
+    key: string;
+    type: "rpe" | "scale" | "text";
+    required: boolean;
+  }>;
+};
+
+export const PROTOTYPE_QUESTIONNAIRE: ResearchQuestionnaireDefinition = {
+  version: "v3",
+  status: "prototype",
+  questions: [
+    { key: "rpe", type: "rpe", required: true },
+    { key: "other", type: "text", required: false },
+  ],
 };
 
 function randomHex(length: number) {
@@ -71,17 +91,13 @@ export function createFeedbackToken() {
   return createOpaqueId("feedback");
 }
 
-export function createResearchActivity(overrides: Partial<ResearchActivity> = {}): ResearchActivity {
-  const date = new Date().toISOString().slice(0, 10);
+export function createResearchActivity(input: ResearchActivityInput): ResearchActivity {
+  if (!input.activityId || !input.siteCode || !input.researchBatch || !input.activityDate || !Number.isInteger(input.sessionNumber)) {
+    throw new Error("研究活動必須明確提供 activityId、siteCode、condition、activityDate、sessionNumber 與 researchBatch。");
+  }
   return {
-    activityId: createOpaqueId("activity"),
-    siteCode: "SITE_UNASSIGNED",
-    condition: "smart",
-    activityDate: date,
-    sessionNumber: 1,
-    feedbackToken: null,
-    researchBatch: "picklesmart-research-p0",
-    ...overrides,
+    ...input,
+    feedbackToken: input.feedbackToken ?? createFeedbackToken(),
   };
 }
 
@@ -92,4 +108,8 @@ export function buildFeedbackUrl(token: string, origin?: string) {
 
 export function isValidRpe(value: number) {
   return Number.isInteger(value) && value >= 6 && value <= 20;
+}
+
+export function getSubmissionKey(activityId: string, participantId: string) {
+  return `${activityId}:${participantId}`;
 }
