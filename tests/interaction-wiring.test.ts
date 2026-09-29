@@ -56,6 +56,19 @@ describe("主要操作入口繫結", () => {
     expect(homeSource).toContain("程式開發者：陳品言");
   });
 
+  it("首頁顯示可關閉的精選推薦 Banner，且使用原始圖片並保留比例", () => {
+    expect(homeSource).toContain("showRecommendationBanner");
+    expect(homeSource).toContain('testID="recommendation-banner"');
+    expect(homeSource).toContain('testID="recommendation-banner-image"');
+    expect(homeSource).toContain("https://files.manuscdn.com/user_upload_by_module/session_file/310519663907579856/ucwidUzGZdyMucnj.png");
+    expect(homeSource).not.toContain('require("../../assets/images/pickle-smart-recommendation-banner.png")');
+    expect(homeSource).toContain("resizeMode=\"contain\"");
+    expect(homeSource).toContain("aspectRatio: 1672 / 941");
+    expect(homeSource).toContain('testID="close-recommendation-banner"');
+    expect(homeSource).toContain("setShowRecommendationBanner(false)");
+    expect(homeSource).toContain('backgroundColor: "#D92D20"');
+  });
+
   it("今日分組頁具備智慧分組、重新分組與確認分組操作", () => {
     expect(groupingSource).toContain('testID={`checkin-${player.id}`}');
     expect(groupingSource).toContain('testID="confirm-roster-button"');

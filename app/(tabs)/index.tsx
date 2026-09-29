@@ -2,6 +2,7 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useEffect, useState, type ComponentProps } from "react";
 import {
+  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -63,6 +64,7 @@ export default function HomeScreen() {
   const [guestGender, setGuestGender] = useState<"女" | "男">("女");
   const [notice, setNotice] = useState("歡迎使用 PickleSmart");
   const [showRosterGuardAction, setShowRosterGuardAction] = useState(false);
+  const [showRecommendationBanner, setShowRecommendationBanner] = useState(true);
 
   useEffect(() => {
     if (!notice) {
@@ -191,6 +193,31 @@ export default function HomeScreen() {
             <Text style={styles.participantUnit}>{tr("位")}</Text>
           </View>
         </View>
+
+        {showRecommendationBanner ? (
+          <View accessibilityLabel="PickleSmart 精選推薦 Banner" style={styles.recommendationBanner} testID="recommendation-banner">
+            <View style={styles.recommendationBannerHeader}>
+              <Text style={styles.recommendationBannerLabel}>{tr("精選推薦")}</Text>
+              <Pressable
+                accessibilityLabel="關閉精選推薦"
+                accessibilityRole="button"
+                onPress={() => setShowRecommendationBanner(false)}
+                style={({ pressed }) => [styles.recommendationCloseButton, pressed && styles.buttonPressed]}
+                testID="close-recommendation-banner"
+              >
+                <Text style={styles.recommendationCloseText}>×</Text>
+              </Pressable>
+            </View>
+            <View style={styles.recommendationBannerImageFrame} testID="recommendation-banner-image">
+              <Image
+                accessibilityLabel="PickleSmart 精選推薦：匹克球完全攻略"
+                resizeMode="contain"
+                source={{ uri: "https://files.manuscdn.com/user_upload_by_module/session_file/310519663907579856/ucwidUzGZdyMucnj.png" }}
+                style={styles.recommendationBannerImage}
+              />
+            </View>
+          </View>
+        ) : null}
 
         {savedPlayers.length > 0 ? (
           <Pressable
@@ -506,6 +533,52 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     lineHeight: 23,
     marginLeft: 3,
+  },
+  recommendationBanner: {
+    backgroundColor: "#F8FCFA",
+    borderColor: "#C2DFD6",
+    borderRadius: 18,
+    borderWidth: 1,
+    overflow: "hidden",
+    padding: 8,
+  },
+  recommendationBannerHeader: {
+    alignItems: "center",
+    flexDirection: "row",
+    justifyContent: "space-between",
+    minHeight: 44,
+    paddingLeft: 8,
+  },
+  recommendationBannerLabel: {
+    color: "#155E58",
+    fontSize: 16,
+    fontWeight: "800",
+    lineHeight: 22,
+  },
+  recommendationCloseButton: {
+    alignItems: "center",
+    backgroundColor: "#D92D20",
+    borderRadius: 18,
+    height: 36,
+    justifyContent: "center",
+    width: 36,
+  },
+  recommendationCloseText: {
+    color: "#FFFFFF",
+    fontSize: 28,
+    fontWeight: "700",
+    lineHeight: 31,
+    marginTop: -2,
+  },
+  recommendationBannerImageFrame: {
+    aspectRatio: 1672 / 941,
+    borderRadius: 12,
+    overflow: "hidden",
+    width: "100%",
+  },
+  recommendationBannerImage: {
+    height: "100%",
+    width: "100%",
   },
   savedPlayersHint: {
     alignItems: "center",

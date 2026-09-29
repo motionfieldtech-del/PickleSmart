@@ -43,6 +43,25 @@ test.describe("Phase 2B-7 browser lifecycle", () => {
     await expect(page).toHaveURL(/\/rotation$/);
   });
 
+  test("shows a contained recommendation banner and closes it without blocking home actions", async ({ page }) => {
+    await expect(page.getByTestId("recommendation-banner")).toBeVisible();
+    await expect(page.getByTestId("recommendation-banner-image")).toBeVisible();
+    await expect(page.getByTestId("close-recommendation-banner")).toBeVisible();
+    await expect(page.getByTestId("close-recommendation-banner")).toHaveCSS("background-color", "rgb(217, 45, 32)");
+    await expect(page.getByTestId("recommendation-banner-image").locator("img")).toHaveJSProperty("naturalWidth", 1672);
+    await expect(page.getByTestId("recommendation-banner-image").locator("img")).toHaveJSProperty("naturalHeight", 941);
+    const bannerBox = await page.getByTestId("recommendation-banner-image").boundingBox();
+    expect(bannerBox).not.toBeNull();
+    expect(bannerBox?.width).toBeGreaterThan(0);
+    expect(bannerBox?.height).toBeGreaterThan(0);
+    expect((bannerBox?.width ?? 0) / (bannerBox?.height ?? 1)).toBeCloseTo(1672 / 941, 2);
+
+    await page.getByTestId("close-recommendation-banner").click();
+    await expect(page.getByTestId("recommendation-banner")).not.toBeVisible();
+    await expect(page.getByTestId("roster-button")).toBeVisible();
+    await expect(page.getByTestId("attendance-button")).toBeVisible();
+  });
+
   test("completes roster, grouping, four rounds, activity completion and reset", async ({ page }) => {
     await expect(page.getByTestId("roster-button")).toBeVisible();
     await page.getByRole("button", { name: "今日名單／報到" }).click();
