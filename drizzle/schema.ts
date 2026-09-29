@@ -25,4 +25,16 @@ export const users = mysqlTable("users", {
 export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;
 
-// TODO: Add your tables here
+export const bannerSettings = mysqlTable("banner_settings", {
+  id: int("id").primaryKey(),
+  imageUrl: text("imageUrl").notNull(),
+  title: varchar("title", { length: 160 }).notNull(),
+  recommendationPath: varchar("recommendationPath", { length: 255 }).notNull(),
+  isVisible: int("isVisible").default(1).notNull(),
+  updatedBy: int("updatedBy"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type BannerSettings = typeof bannerSettings.$inferSelect;
+export type InsertBannerSettings = typeof bannerSettings.$inferInsert;

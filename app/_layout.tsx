@@ -96,6 +96,8 @@ export default function RootLayout() {
             <Stack.Screen name="demo" />
             <Stack.Screen name="grouping" />
             <Stack.Screen name="player-directory" />
+            <Stack.Screen name="recommendation" />
+            <Stack.Screen name="admin-banner" />
             <Stack.Screen name="roster" />
             <Stack.Screen name="rotation" />
             <Stack.Screen name="oauth/callback" />

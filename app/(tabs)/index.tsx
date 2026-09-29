@@ -19,6 +19,8 @@ import {
   useActivitySession,
 } from "@/lib/activity-session";
 import { useI18n } from "@/lib/i18n";
+import { trpc } from "@/lib/trpc";
+import { DEFAULT_BANNER_SETTINGS } from "@/shared/banner";
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
 
@@ -58,6 +60,7 @@ export default function HomeScreen() {
   const router = useRouter();
   const { language, setLanguage, tr } = useI18n();
   const { addGuestPlayer, beginCheckIn, rosterConfirmed, savedPlayers, todayPlayers } = useActivitySession();
+  const bannerQuery = trpc.banner.get.useQuery();
   const [isJoinFormOpen, setIsJoinFormOpen] = useState(false);
   const [guestName, setGuestName] = useState("");
   const [guestSkillLevel, setGuestSkillLevel] = useState(3);
@@ -65,6 +68,7 @@ export default function HomeScreen() {
   const [notice, setNotice] = useState("歡迎使用 PickleSmart");
   const [showRosterGuardAction, setShowRosterGuardAction] = useState(false);
   const [showRecommendationBanner, setShowRecommendationBanner] = useState(true);
+  const bannerSettings = bannerQuery.data ?? DEFAULT_BANNER_SETTINGS;
 
   useEffect(() => {
     if (!notice) {
@@ -122,6 +126,10 @@ export default function HomeScreen() {
       return;
     }
     router.push("/rotation" as never);
+  };
+
+  const handleRecommendationNavigation = () => {
+    router.push(bannerSettings.recommendationPath as never);
   };
 
   return (
@@ -194,10 +202,10 @@ export default function HomeScreen() {
           </View>
         </View>
 
-        {showRecommendationBanner ? (
+        {showRecommendationBanner && bannerSettings.isVisible ? (
           <View accessibilityLabel="PickleSmart 精選推薦 Banner" style={styles.recommendationBanner} testID="recommendation-banner">
             <View style={styles.recommendationBannerHeader}>
-              <Text style={styles.recommendationBannerLabel}>{tr("精選推薦")}</Text>
+              <Text style={styles.recommendationBannerLabel}>{bannerSettings.title}</Text>
               <Pressable
                 accessibilityLabel="關閉精選推薦"
                 accessibilityRole="button"
@@ -208,14 +216,22 @@ export default function HomeScreen() {
                 <Text style={styles.recommendationCloseText}>×</Text>
               </Pressable>
             </View>
-            <View style={styles.recommendationBannerImageFrame} testID="recommendation-banner-image">
+            <Pressable
+              accessibilityHint="開啟 PickleSmart 精選推薦內容"
+              accessibilityLabel="查看推薦"
+              accessibilityRole="button"
+              onPress={handleRecommendationNavigation}
+              style={({ pressed }) => [styles.recommendationBannerImageFrame, pressed && styles.bannerLinkPressed]}
+              testID="recommendation-banner-image"
+            >
               <Image
                 accessibilityLabel="PickleSmart 精選推薦：匹克球完全攻略"
                 resizeMode="contain"
-                source={{ uri: "https://files.manuscdn.com/user_upload_by_module/session_file/310519663907579856/ucwidUzGZdyMucnj.png" }}
+                source={{ uri: bannerSettings.imageUrl }}
                 style={styles.recommendationBannerImage}
+                testID="recommendation-banner-image-content"
               />
-            </View>
+            </Pressable>
           </View>
         ) : null}
 
@@ -579,6 +595,9 @@ const styles = StyleSheet.create({
   recommendationBannerImage: {
     height: "100%",
     width: "100%",
+  },
+  bannerLinkPressed: {
+    opacity: 0.82,
   },
   savedPlayersHint: {
     alignItems: "center",

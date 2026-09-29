@@ -60,13 +60,17 @@ describe("主要操作入口繫結", () => {
     expect(homeSource).toContain("showRecommendationBanner");
     expect(homeSource).toContain('testID="recommendation-banner"');
     expect(homeSource).toContain('testID="recommendation-banner-image"');
-    expect(homeSource).toContain("https://files.manuscdn.com/user_upload_by_module/session_file/310519663907579856/ucwidUzGZdyMucnj.png");
+    expect(homeSource).toContain("trpc.banner.get.useQuery");
+    expect(homeSource).toContain("bannerSettings.imageUrl");
+    expect(homeSource).toContain("bannerSettings.recommendationPath");
+    expect(homeSource).toContain('testID="recommendation-banner-image-content"');
     expect(homeSource).not.toContain('require("../../assets/images/pickle-smart-recommendation-banner.png")');
     expect(homeSource).toContain("resizeMode=\"contain\"");
     expect(homeSource).toContain("aspectRatio: 1672 / 941");
     expect(homeSource).toContain('testID="close-recommendation-banner"');
     expect(homeSource).toContain("setShowRecommendationBanner(false)");
     expect(homeSource).toContain('backgroundColor: "#D92D20"');
+    expect(homeSource).toContain("setShowRecommendationBanner(false)");
   });
 
   it("今日分組頁具備智慧分組、重新分組與確認分組操作", () => {

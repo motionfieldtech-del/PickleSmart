@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users } from "../drizzle/schema";
+import { bannerSettings, InsertBannerSettings, InsertUser, users } from "../drizzle/schema";
 import { ENV } from "./_core/env";
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -89,4 +89,31 @@ export async function getUserByOpenId(openId: string) {
   return result.length > 0 ? result[0] : undefined;
 }
 
-// TODO: add feature queries here as your schema grows.
+export async function getBannerSettings() {
+  const db = await getDb();
+  if (!db) {
+    return undefined;
+  }
+
+  const result = await db.select().from(bannerSettings).where(eq(bannerSettings.id, 1)).limit(1);
+  return result.length > 0 ? result[0] : undefined;
+}
+
+export async function upsertBannerSettings(settings: InsertBannerSettings) {
+  const db = await getDb();
+  if (!db) {
+    throw new Error("Database is not available");
+  }
+
+  await db.insert(bannerSettings).values(settings).onDuplicateKeyUpdate({
+    set: {
+      imageUrl: settings.imageUrl,
+      title: settings.title,
+      recommendationPath: settings.recommendationPath,
+      isVisible: settings.isVisible,
+      updatedBy: settings.updatedBy,
+    },
+  });
+
+  return getBannerSettings();
+}
