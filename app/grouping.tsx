@@ -134,6 +134,7 @@ export default function GroupingScreen() {
     confirmRoster,
     clearGroupingConfirmation,
     confirmGrouping,
+    setGroupingParticipantIds,
     restingPlayerId,
     selectRestingPlayer,
     workflowStarted,
@@ -189,7 +190,12 @@ export default function GroupingScreen() {
   };
 
   const handleConfirm = () => {
+    if (!result) {
+      setNotice("請先完成智慧分組，再確認分組結果。");
+      return;
+    }
     confirmGrouping();
+    setGroupingParticipantIds(result.groups.flatMap((group) => group.members.map((player) => player.id)));
     setIsConfirmed(true);
     setNotice("今日分組已確認。請查看第 1 輪的球場安排。");
   };

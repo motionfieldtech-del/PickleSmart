@@ -2,7 +2,9 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type PropsWithChildren } from "react";
 
 import { classifyActivityLoad } from "./activity-load";
+import { calculateAfs, type AfsResult } from "./afs";
 import type { Player } from "./grouping";
+import type { RotationSchedule } from "./rotation";
 import { createResearchActivity, type ResearchActivity, type ResearchActivityInput } from "./research-types";
 import { researchFeedbackRepository } from "./research-feedback-repository";
 
@@ -15,6 +17,7 @@ export type CompletedActivitySummary = {
   completedRoundCount: number;
   groupingCompleted: boolean;
   status: "已完成";
+  afsResult: AfsResult;
 };
 
 export type ActivitySessionState = {
@@ -33,6 +36,8 @@ export type ActivitySessionState = {
   completedActivitySummary: CompletedActivitySummary | null;
   completedResearchActivity: ResearchActivity | null;
   researchActivityConfig: ResearchActivityInput | null;
+  groupingParticipantIds: string[] | null;
+  rotationSchedule: RotationSchedule | null;
 };
 
 export type RosterConfirmationGuardMessage = {
@@ -70,6 +75,8 @@ export function createInitialActivitySession(initialPlayers: Player[] = [], save
     completedActivitySummary: null,
     completedResearchActivity: null,
     researchActivityConfig: null,
+    groupingParticipantIds: null,
+    rotationSchedule: null,
   };
 }
 
@@ -161,6 +168,12 @@ export function restoreActivitySession(value: unknown): ActivitySessionState {
     researchActivityConfig: stored.researchActivityConfig && typeof stored.researchActivityConfig === "object"
       ? stored.researchActivityConfig as ResearchActivityInput
       : null,
+    groupingParticipantIds: Array.isArray(stored.groupingParticipantIds)
+      ? stored.groupingParticipantIds.filter((id): id is string => typeof id === "string" && validTodayPlayerIds.has(id))
+      : null,
+    rotationSchedule: stored.rotationSchedule && typeof stored.rotationSchedule === "object"
+      ? stored.rotationSchedule as RotationSchedule
+      : null,
   });
 }
 
@@ -214,6 +227,16 @@ export function settleCompletedActivity(session: ActivitySessionState, choice: A
     completedRoundCount: session.completedRoundNumbers.length,
     groupingCompleted: session.groupingConfirmed,
     status: "已完成",
+    afsResult: calculateAfs({
+      activityId: researchActivity?.activityId,
+      participants: session.todayPlayers.filter((player) => session.checkedInPlayerIds.includes(player.id)),
+      schedule: session.rotationSchedule ?? undefined,
+      completedRoundNumbers: session.completedRoundNumbers,
+      rosterConfirmed: session.rosterConfirmed,
+      groupingConfirmed: session.groupingConfirmed,
+      groupingParticipantIds: session.groupingParticipantIds ?? undefined,
+      activityCompleted: true,
+    }),
   };
   const nextSession = createInitialActivitySession([], savedPlayers);
 
@@ -240,6 +263,8 @@ type ActivitySessionContextValue = ActivitySessionState & {
   clearRoundProgress: () => void;
   completeActivity: (choice: ActivityEndChoice) => void;
   configureResearchActivity: (config: ResearchActivityInput) => void;
+  setGroupingParticipantIds: (ids: string[]) => void;
+  setRotationSchedule: (schedule: RotationSchedule) => void;
   clearCompletedActivitySummary: () => void;
   resetWorkflow: () => void;
 };
@@ -404,6 +429,14 @@ export function ActivitySessionProvider({ children }: PropsWithChildren) {
     setSession((current) => ({ ...current, researchActivityConfig: config }));
   }, []);
 
+  const setGroupingParticipantIds = useCallback((ids: string[]) => {
+    setSession((current) => ({ ...current, groupingParticipantIds: [...ids] }));
+  }, []);
+
+  const setRotationSchedule = useCallback((schedule: RotationSchedule) => {
+    setSession((current) => ({ ...current, rotationSchedule: schedule }));
+  }, []);
+
   const clearCompletedActivitySummary = useCallback(() => {
     setSession((current) => ({ ...current, completedActivitySummary: null }));
   }, []);
@@ -430,10 +463,12 @@ export function ActivitySessionProvider({ children }: PropsWithChildren) {
       clearRoundProgress,
       completeActivity,
       configureResearchActivity,
+      setGroupingParticipantIds,
+      setRotationSchedule,
       clearCompletedActivitySummary,
       resetWorkflow,
     }),
-    [addGuestPlayer, addSavedPlayerToActivity, beginCheckIn, checkInPlayer, clearCompletedActivitySummary, clearGroupingConfirmation, clearRoundProgress, completeActivity, configureResearchActivity, confirmGrouping, confirmRoster, confirmRoundComplete, newPlayersThisSession, resetWorkflow, selectRestingPlayer, session, setPlayerRpe],
+    [addGuestPlayer, addSavedPlayerToActivity, beginCheckIn, checkInPlayer, clearCompletedActivitySummary, clearGroupingConfirmation, clearRoundProgress, completeActivity, configureResearchActivity, confirmGrouping, confirmRoster, confirmRoundComplete, newPlayersThisSession, resetWorkflow, selectRestingPlayer, session, setGroupingParticipantIds, setPlayerRpe, setRotationSchedule],
   );
 
   return <ActivitySessionContext.Provider value={value}>{children}</ActivitySessionContext.Provider>;

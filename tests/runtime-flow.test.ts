@@ -52,7 +52,8 @@ describe("Phase 2B-6 runtime flow contracts", () => {
       groupingConfirmed: true, completedRoundNumbers: [1, 2, 3, 4], restingPlayerId: existing.id,
     };
     const settled = settleCompletedActivity(current, "keep");
-    expect(settled.summary).toEqual({ participantCount: 1, completedRoundCount: 4, groupingCompleted: true, status: "已完成" });
+    expect(settled.summary).toMatchObject({ participantCount: 1, completedRoundCount: 4, groupingCompleted: true, status: "已完成" });
+    expect(settled.summary.afsResult.ruleResults).toHaveLength(12);
     expect(settled.nextSession.todayPlayers).toEqual([]);
     expect(settled.nextSession.rosterConfirmed).toBe(false);
     expect(settled.nextSession.groupingConfirmed).toBe(false);

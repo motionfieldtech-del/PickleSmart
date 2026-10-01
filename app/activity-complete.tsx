@@ -44,6 +44,30 @@ export default function ActivityCompleteScreen() {
           <Text style={styles.infoText}>{tr("已保留的球友共有")} {savedPlayers.length} {tr("位")}，{tr("僅存在本機球友資料中；他們不會自動成為下一場活動的參加者。")}</Text>
         </View>
 
+        {completedActivitySummary?.afsResult ? (
+          <View style={styles.afsCard} testID="afs-summary-card">
+            <Text style={styles.afsTitle}>本次活動 AFS</Text>
+            <Text style={styles.afsScore} testID="afs-score">
+              {completedActivitySummary.afsResult.afsScore === null ? "NOT_AVAILABLE" : completedActivitySummary.afsResult.afsScore.toFixed(2)}
+            </Text>
+            <View style={styles.afsMetricsRow}>
+              <SummaryItem icon="check-circle" label="PASS" value={`${completedActivitySummary.afsResult.passCount}`} />
+              <SummaryItem icon="close-circle" label="FAIL" value={`${completedActivitySummary.afsResult.failCount}`} />
+              <SummaryItem icon="help-circle" label="NOT EVALUATED" value={`${completedActivitySummary.afsResult.notEvaluatedCount}`} />
+              <SummaryItem icon="calculator" label="Evaluated" value={`${completedActivitySummary.afsResult.evaluatedCount}`} />
+            </View>
+            <View style={styles.afsRuleList}>
+              {completedActivitySummary.afsResult.ruleResults.map((item) => (
+                <View key={item.ruleId} style={styles.afsRuleRow}>
+                  <Text style={styles.afsRuleName}>{item.ruleId} {item.name}</Text>
+                  <Text style={[styles.afsRuleStatus, item.status === "PASS" ? styles.afsPass : item.status === "FAIL" ? styles.afsFail : styles.afsNotEvaluated]}>{item.status === "NOT_EVALUATED" ? "N.E." : item.status}</Text>
+                  {item.status === "NOT_EVALUATED" ? <Text style={styles.afsReason}>{item.reason}</Text> : null}
+                </View>
+              ))}
+            </View>
+          </View>
+        ) : null}
+
         {researchActivity && feedbackUrl ? (
           <View style={styles.feedbackCard} testID="research-feedback-card">
             <Text style={styles.feedbackTitle}>活動後研究回饋</Text>
@@ -101,6 +125,18 @@ const styles = StyleSheet.create({
   feedbackDescription: { color: "#315D55", fontSize: 15, fontWeight: "600", lineHeight: 22, textAlign: "center" },
   feedbackMeta: { alignSelf: "stretch", color: "#42645E", fontSize: 13, lineHeight: 20 },
   feedbackUrl: { color: "#0F766E", fontSize: 12, lineHeight: 17, textAlign: "center" },
+  afsCard: { backgroundColor: "#FFFFFF", borderColor: "#BBDCD0", borderRadius: 20, borderWidth: 1, gap: 10, padding: 16 },
+  afsTitle: { color: "#17312D", fontSize: 21, fontWeight: "800", lineHeight: 29, textAlign: "center" },
+  afsScore: { color: "#0F766E", fontSize: 30, fontWeight: "900", lineHeight: 38, textAlign: "center" },
+  afsMetricsRow: { flexDirection: "row" },
+  afsRuleList: { borderTopColor: "#DDE9E5", borderTopWidth: 1, gap: 8, paddingTop: 10 },
+  afsRuleRow: { gap: 3 },
+  afsRuleName: { color: "#315D55", fontSize: 14, fontWeight: "700", lineHeight: 20 },
+  afsRuleStatus: { fontSize: 13, fontWeight: "900", lineHeight: 18 },
+  afsReason: { color: "#6B7D78", fontSize: 12, lineHeight: 17 },
+  afsPass: { color: "#167A5A" },
+  afsFail: { color: "#C84444" },
+  afsNotEvaluated: { color: "#9B6200" },
   primaryButton: { alignItems: "center", backgroundColor: "#0F766E", borderRadius: 18, flexDirection: "row", gap: 8, justifyContent: "center", minHeight: 60 },
   primaryButtonText: { color: "#FFFFFF", fontSize: 19, fontWeight: "800", lineHeight: 26 },
   secondaryButton: { alignItems: "center", backgroundColor: "#FFFFFF", borderColor: "#0F766E", borderRadius: 18, borderWidth: 1.5, flexDirection: "row", gap: 8, justifyContent: "center", minHeight: 58 },

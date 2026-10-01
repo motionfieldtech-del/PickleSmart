@@ -49,7 +49,8 @@ describe("V0.2 現場作業狀態", () => {
     expect(settled.nextSession.todayPlayers).toEqual([]);
     expect(settled.nextSession.checkedInPlayerIds).toEqual([]);
     expect(settled.nextSession.newPlayerThisSessionIds).toEqual([]);
-    expect(settled.summary).toEqual({ participantCount: 1, completedRoundCount: 4, groupingCompleted: true, status: "已完成" });
+    expect(settled.summary).toMatchObject({ participantCount: 1, completedRoundCount: 4, groupingCompleted: true, status: "已完成" });
+    expect(settled.summary.afsResult.ruleResults).toHaveLength(12);
   });
 
   it("結束比賽選擇刪除時，只刪除本次新增球友，既有球友與示範 NPC 不受影響", () => {
@@ -202,7 +203,8 @@ describe("V0.2 現場作業狀態", () => {
     expect(checkedInPlayerIds).toHaveLength(10);
     expect(grouping.groups).toHaveLength(2);
     expect(grouping.groups.every((group) => group.members.length === 5)).toBe(true);
-    expect(settled.summary).toEqual({ participantCount: 10, completedRoundCount: 0, groupingCompleted: true, status: "已完成" });
+    expect(settled.summary).toMatchObject({ participantCount: 10, completedRoundCount: 0, groupingCompleted: true, status: "已完成" });
+    expect(settled.summary.afsResult.status).toBe("AVAILABLE");
     expect(settled.savedPlayers).toHaveLength(10);
     expect(settled.nextSession.todayPlayers).toEqual([]);
   });

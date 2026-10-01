@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { useMemo, useState, type ComponentProps } from "react";
+import { useEffect, useMemo, useState, type ComponentProps } from "react";
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { ScreenContainer } from "@/components/screen-container";
@@ -108,6 +108,7 @@ export default function RotationScreen() {
     todayPlayers,
     newPlayersThisSession,
     workflowStarted,
+    setRotationSchedule,
   } = useActivitySession();
   const [revision, setRevision] = useState(0);
   const [currentRoundIndex, setCurrentRoundIndex] = useState(0);
@@ -127,6 +128,12 @@ export default function RotationScreen() {
     const selectedFirstRestingPlayerId = checkedInPlayers.length % 2 !== 0 ? restingPlayerId ?? undefined : undefined;
     return createSmartRotationSchedule(checkedInPlayers, revision, selectedFirstRestingPlayerId);
   }, [checkedInPlayers, isRotationReady, restingPlayerId, revision]);
+
+  useEffect(() => {
+    if (schedule) {
+      setRotationSchedule(schedule);
+    }
+  }, [schedule, setRotationSchedule]);
   const currentRound = schedule?.rounds[currentRoundIndex] ?? null;
   const currentActiveCount = currentRound ? currentRound.courts.flatMap((court) => court.players).length : 0;
   const displayedRounds = schedule ? (showFullSchedule ? schedule.rounds : currentRound ? [currentRound] : []) : [];
