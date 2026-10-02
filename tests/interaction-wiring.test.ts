@@ -146,6 +146,14 @@ describe("主要操作入口繫結", () => {
     expect(playerDirectorySource).not.toContain("createDemoPlayers");
   });
 
+  it("活動完成頁顯示每個 AFS Rule 的完整狀態與 reason", () => {
+    expect(activityCompleteSource).toContain("{item.status}");
+    expect(activityCompleteSource).toContain("{item.reason}");
+    expect(activityCompleteSource).toContain("目前無法產生有效 AFS");
+    expect(activityCompleteSource).toContain("目前資料不足，尚無法計算有效 AFS。");
+    expect(activityCompleteSource).not.toContain('"N.E."');
+  });
+
   it("三個頁面均保留底部安全區與可捲動內容，主要操作使用大型觸控範圍", () => {
     expect(mobileScreenSources.every((source) => source.includes('<ScreenContainer edges={["top", "bottom", "left", "right"]}>'))).toBe(true);
     expect(mobileScreenSources.every((source) => source.includes("<ScrollView"))).toBe(true);

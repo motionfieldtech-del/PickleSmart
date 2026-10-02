@@ -48,8 +48,9 @@ export default function ActivityCompleteScreen() {
           <View style={styles.afsCard} testID="afs-summary-card">
             <Text style={styles.afsTitle}>本次活動 AFS</Text>
             <Text style={styles.afsScore} testID="afs-score">
-              {completedActivitySummary.afsResult.afsScore === null ? "NOT_AVAILABLE" : completedActivitySummary.afsResult.afsScore.toFixed(2)}
+              {completedActivitySummary.afsResult.afsScore === null ? "目前無法產生有效 AFS" : completedActivitySummary.afsResult.afsScore.toFixed(2)}
             </Text>
+            {completedActivitySummary.afsResult.afsScore === null ? <Text style={styles.afsUnavailable}>目前資料不足，尚無法計算有效 AFS。</Text> : null}
             <View style={styles.afsMetricsRow}>
               <SummaryItem icon="check-circle" label="PASS" value={`${completedActivitySummary.afsResult.passCount}`} />
               <SummaryItem icon="close-circle" label="FAIL" value={`${completedActivitySummary.afsResult.failCount}`} />
@@ -60,8 +61,8 @@ export default function ActivityCompleteScreen() {
               {completedActivitySummary.afsResult.ruleResults.map((item) => (
                 <View key={item.ruleId} style={styles.afsRuleRow}>
                   <Text style={styles.afsRuleName}>{item.ruleId} {item.name}</Text>
-                  <Text style={[styles.afsRuleStatus, item.status === "PASS" ? styles.afsPass : item.status === "FAIL" ? styles.afsFail : styles.afsNotEvaluated]}>{item.status === "NOT_EVALUATED" ? "N.E." : item.status}</Text>
-                  {item.status === "NOT_EVALUATED" ? <Text style={styles.afsReason}>{item.reason}</Text> : null}
+                  <Text style={[styles.afsRuleStatus, item.status === "PASS" ? styles.afsPass : item.status === "FAIL" ? styles.afsFail : styles.afsNotEvaluated]}>{item.status}</Text>
+                  <Text style={styles.afsReason}>{item.reason}</Text>
                 </View>
               ))}
             </View>
@@ -128,6 +129,7 @@ const styles = StyleSheet.create({
   afsCard: { backgroundColor: "#FFFFFF", borderColor: "#BBDCD0", borderRadius: 20, borderWidth: 1, gap: 10, padding: 16 },
   afsTitle: { color: "#17312D", fontSize: 21, fontWeight: "800", lineHeight: 29, textAlign: "center" },
   afsScore: { color: "#0F766E", fontSize: 30, fontWeight: "900", lineHeight: 38, textAlign: "center" },
+  afsUnavailable: { color: "#9B6200", fontSize: 14, fontWeight: "700", lineHeight: 20, textAlign: "center" },
   afsMetricsRow: { flexDirection: "row" },
   afsRuleList: { borderTopColor: "#DDE9E5", borderTopWidth: 1, gap: 8, paddingTop: 10 },
   afsRuleRow: { gap: 3 },

@@ -45,6 +45,7 @@ describe("AFS v0.1", () => {
     const result = calculateAfs(inputFor(8));
     expect(result.ruleResults[1]).toMatchObject({ ruleId: "R02", status: "NOT_EVALUATED" });
     expect(result.ruleResults[2]).toMatchObject({ ruleId: "R03", status: "NOT_EVALUATED" });
+    expect(result.ruleResults[7]).toMatchObject({ ruleId: "R08", status: "NOT_EVALUATED" });
     expect(result.ruleResults[8]).toMatchObject({ ruleId: "R09", status: "NOT_EVALUATED" });
   });
 
@@ -94,5 +95,11 @@ describe("AFS v0.1", () => {
     }));
     expect(result.ruleResults[1].status).toBe("PASS");
     expect(result.ruleResults[2].status).toBe("PASS");
+  });
+
+  it("evaluates Rule 08 only when a partner repeat threshold is supplied", () => {
+    const result = calculateAfs(inputFor(8, { partnerRepeatThreshold: 3 }));
+    expect(result.ruleResults[7].status).toBe("PASS");
+    expect(result.metrics.partnerPairs.every((pair) => pair.rounds.length === pair.count)).toBe(true);
   });
 });

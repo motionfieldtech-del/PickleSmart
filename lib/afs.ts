@@ -39,6 +39,7 @@ export type AfsEvaluationInput = {
   activityCompleted?: boolean;
   rpeRule02Threshold?: number;
   overallLoadStatisticMethod?: AfsStatisticMethod;
+  partnerRepeatThreshold?: number;
   opponentDiversityThreshold?: number;
 };
 
@@ -162,7 +163,12 @@ function restFairnessRule(input: AfsEvaluationInput) {
 function partnerRule(input: AfsEvaluationInput, metrics: AfsMetrics) {
   if (!input.schedule) return rule("R08", "搭檔重複控制", "公平性適配", "NOT_EVALUATED", "缺少搭檔配對資料");
   metrics.partnerPairs = countPairs(input.schedule, false);
-  return rule("R08", "搭檔重複控制", "公平性適配", "PASS", "已完成四輪搭檔配對統計；未套用未確認的硬性門檻", { pairCount: metrics.partnerPairs.length });
+  const maxPartnerRepeatCount = metrics.partnerPairs.reduce((max, pair) => Math.max(max, pair.count), 0);
+  if (input.partnerRepeatThreshold === undefined) {
+    return rule("R08", "搭檔重複控制", "公平性適配", "NOT_EVALUATED", "尚未設定正式搭檔重複門檻", { pairCount: metrics.partnerPairs.length, maxPartnerRepeatCount });
+  }
+  const status = maxPartnerRepeatCount <= input.partnerRepeatThreshold ? "PASS" : "FAIL";
+  return rule("R08", "搭檔重複控制", "公平性適配", status, `最大搭檔重複次數 ${maxPartnerRepeatCount}`, { pairCount: metrics.partnerPairs.length, maxPartnerRepeatCount, threshold: input.partnerRepeatThreshold });
 }
 
 function opponentRule(input: AfsEvaluationInput, metrics: AfsMetrics) {
