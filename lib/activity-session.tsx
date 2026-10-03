@@ -1,4 +1,3 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type PropsWithChildren } from "react";
 
 import { classifyActivityLoad } from "./activity-load";
@@ -7,11 +6,10 @@ import type { Player } from "./grouping";
 import type { RotationSchedule } from "./rotation";
 import { createResearchActivity, type ResearchActivity, type ResearchActivityInput } from "./research-types";
 import { researchFeedbackRepository } from "./research-feedback-repository";
+import { ACTIVITY_SESSION_STORAGE_KEY, localPersistenceAdapter, type PersistenceAdapter, PersistenceFormatError } from "./persistence-adapter";
 
 export type NewPlayerDetails = Pick<Player, "name" | "skillLevel" | "gender">;
 export type ActivityEndChoice = "keep" | "delete-new";
-const ACTIVITY_SESSION_STORAGE_KEY = "picklesmart.activity-session.v1";
-
 export type CompletedActivitySummary = {
   participantCount: number;
   completedRoundCount: number;
@@ -271,20 +269,24 @@ type ActivitySessionContextValue = ActivitySessionState & {
 
 const ActivitySessionContext = createContext<ActivitySessionContextValue | null>(null);
 
-export function ActivitySessionProvider({ children }: PropsWithChildren) {
+export function ActivitySessionProvider({ children, persistenceAdapter = localPersistenceAdapter }: PropsWithChildren & { persistenceAdapter?: PersistenceAdapter }) {
   const [session, setSession] = useState<ActivitySessionState>(createInitialActivitySession);
   const [isSessionRestored, setIsSessionRestored] = useState(false);
+  const [persistenceRecoveryNeeded, setPersistenceRecoveryNeeded] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
-    AsyncStorage.getItem(ACTIVITY_SESSION_STORAGE_KEY)
+    persistenceAdapter.read<ActivitySessionState>(ACTIVITY_SESSION_STORAGE_KEY)
       .then((storedSession) => {
         if (isMounted && storedSession) {
-          setSession(restoreActivitySession(JSON.parse(storedSession)));
+          setSession(restoreActivitySession(storedSession.data));
         }
       })
-      .catch(() => {
-        // 本機儲存失敗時維持當前空白正式活動，不影響示範教學。
+      .catch((error: unknown) => {
+        if (isMounted && error instanceof PersistenceFormatError) {
+          setPersistenceRecoveryNeeded(true);
+        }
+        // 儲存失敗時維持當前空白正式活動，不影響示範教學，也不覆寫原始損壞資料。
       })
       .finally(() => {
         if (isMounted) {
@@ -294,16 +296,16 @@ export function ActivitySessionProvider({ children }: PropsWithChildren) {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [persistenceAdapter]);
 
   useEffect(() => {
-    if (!isSessionRestored) {
+    if (!isSessionRestored || persistenceRecoveryNeeded) {
       return;
     }
-    AsyncStorage.setItem(ACTIVITY_SESSION_STORAGE_KEY, JSON.stringify(session)).catch(() => {
+    persistenceAdapter.write(ACTIVITY_SESSION_STORAGE_KEY, session).catch(() => {
       // 儲存失敗時仍可完成目前本機活動；不會改寫任何示範資料。
     });
-  }, [isSessionRestored, session]);
+  }, [isSessionRestored, persistenceAdapter, persistenceRecoveryNeeded, session]);
 
   useEffect(() => {
     if (isSessionRestored) {
