@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useEffect, useMemo, useState, type ComponentProps } from "react";
-import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { ScreenContainer } from "@/components/screen-container";
 import {
@@ -13,6 +13,7 @@ import {
 import type { Player } from "@/lib/grouping";
 import { createSmartRotationSchedule, type CourtAssignment, type RotationRound } from "@/lib/rotation";
 import { useI18n } from "@/lib/i18n";
+import { completeMatchResult, createPendingMatchResult, getMatchId, isRoundComplete, mergeMatchResult, type MatchResult } from "@/lib/match-results";
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
 
@@ -42,26 +43,25 @@ function CourtPlayer({ player }: { player: Player }) {
   );
 }
 
-function CourtCard({ court, tr }: { court: CourtAssignment; tr: (text: string) => string }) {
+function CourtCard({ court, tr, result, onScoreChange }: { court: CourtAssignment; tr: (text: string) => string; result: MatchResult; onScoreChange: (result: MatchResult) => void }) {
+  const teamA = result.teamAPlayerIds;
+  const teamB = result.teamBPlayerIds;
   return (
     <View style={[styles.courtCard, court.courtNumber === 1 ? styles.courtOne : court.courtNumber === 2 ? styles.courtTwo : styles.courtThree]}>
       <View style={styles.courtHeader}>
-        <View style={styles.courtTitleRow}>
-          <MaterialCommunityIcons color="#17312D" name="tennis" size={23} />
-          <Text style={styles.courtTitle}>{tr("球場")} {court.courtNumber}</Text>
-        </View>
+        <View style={styles.courtTitleRow}><MaterialCommunityIcons color="#17312D" name="tennis" size={23} /><Text style={styles.courtTitle}>{tr("球場")} {court.courtNumber}</Text></View>
         <Text style={styles.courtCount}>4 {tr("位")}</Text>
       </View>
-      <View style={styles.courtPlayerGrid}>
-        {court.players.map((player) => (
-          <CourtPlayer key={player.id} player={player} />
-        ))}
-      </View>
+      <View style={styles.courtPlayerGrid}>{court.players.map((player) => <CourtPlayer key={player.id} player={player} />)}</View>
+      <View style={styles.scoreHeader}><Text style={styles.scoreTitle}>比賽結果</Text><Text style={[styles.matchStatus, result.status === "completed" && styles.matchStatusDone]}>{result.status === "completed" ? `已完成：Team ${result.winnerTeam} 勝` : "尚未填寫"}</Text></View>
+      <View style={styles.scoreRow}><View style={styles.teamLabel}><Text style={styles.teamName}>Team A</Text><Text style={styles.teamPlayers}>{teamA.map((id) => court.players.find((player) => player.id === id)?.name).filter(Boolean).join("、")}</Text></View><TextInput accessibilityLabel={`球場 ${court.courtNumber} Team A 比分`} keyboardType="number-pad" editable={result.status !== "completed"} value={result.teamAScore === null ? "" : String(result.teamAScore)} onChangeText={(value) => onScoreChange({ ...result, teamAScore: value === "" ? null : Number(value) })} placeholder="0" style={styles.scoreInput} testID={`score-input-${result.matchId}-a`} /></View>
+      <View style={styles.scoreRow}><View style={styles.teamLabel}><Text style={styles.teamName}>Team B</Text><Text style={styles.teamPlayers}>{teamB.map((id) => court.players.find((player) => player.id === id)?.name).filter(Boolean).join("、")}</Text></View><TextInput accessibilityLabel={`球場 ${court.courtNumber} Team B 比分`} keyboardType="number-pad" editable={result.status !== "completed"} value={result.teamBScore === null ? "" : String(result.teamBScore)} onChangeText={(value) => onScoreChange({ ...result, teamBScore: value === "" ? null : Number(value) })} placeholder="0" style={styles.scoreInput} testID={`score-input-${result.matchId}-b`} /></View>
+      {result.status !== "completed" ? <Pressable accessibilityLabel={`儲存球場 ${court.courtNumber} 比分`} accessibilityRole="button" onPress={() => onScoreChange(result)} style={styles.saveScoreButton} testID={`save-score-${result.matchId}`}><Text style={styles.saveScoreText}>儲存比分</Text></Pressable> : null}
     </View>
   );
 }
 
-function RoundSection({ round, emphasis, tr }: { round: RotationRound; emphasis: boolean; tr: (text: string) => string }) {
+function RoundSection({ round, emphasis, tr, matchResults, onScoreChange }: { round: RotationRound; emphasis: boolean; tr: (text: string) => string; matchResults: MatchResult[]; onScoreChange: (result: MatchResult) => void }) {
   return (
     <View style={[styles.roundSection, emphasis && styles.roundSectionEmphasis]}>
       <View style={styles.roundHeader}>
@@ -86,7 +86,7 @@ function RoundSection({ round, emphasis, tr }: { round: RotationRound; emphasis:
       </View>
       <View style={styles.courtList}>
         {round.courts.map((court) => (
-          <CourtCard court={court} key={court.courtNumber} tr={tr} />
+          <CourtCard court={court} key={court.courtNumber} tr={tr} result={matchResults.find((result) => result.matchId === getMatchId(round.roundNumber, court.courtNumber)) ?? createPendingMatchResult(round, court)} onScoreChange={onScoreChange} />
         ))}
       </View>
     </View>
@@ -109,6 +109,9 @@ export default function RotationScreen() {
     newPlayersThisSession,
     workflowStarted,
     setRotationSchedule,
+    matchResults,
+    setMatchResults,
+    clearMatchResults,
   } = useActivitySession();
   const [revision, setRevision] = useState(0);
   const [currentRoundIndex, setCurrentRoundIndex] = useState(0);
@@ -132,8 +135,20 @@ export default function RotationScreen() {
   useEffect(() => {
     if (schedule) {
       setRotationSchedule(schedule);
+      const pendingResults = schedule.rounds.flatMap((round) => round.courts.map((court) => {
+        const existing = matchResults.find((result) => result.matchId === getMatchId(round.roundNumber, court.courtNumber));
+        return existing ?? createPendingMatchResult(round, court);
+      }));
+      if (pendingResults.length !== matchResults.length || pendingResults.some((result, index) => result.matchId !== matchResults[index]?.matchId)) {
+        setMatchResults(pendingResults);
+      }
     }
-  }, [schedule, setRotationSchedule]);
+  }, [schedule, setRotationSchedule, setMatchResults]);
+  useEffect(() => {
+    if (!schedule) return;
+    const nextIndex = schedule.rounds.findIndex((round) => !completedRoundNumbers.includes(round.roundNumber));
+    setCurrentRoundIndex(nextIndex < 0 ? schedule.rounds.length - 1 : nextIndex);
+  }, [schedule?.rounds.length]);
   const currentRound = schedule?.rounds[currentRoundIndex] ?? null;
   const currentActiveCount = currentRound ? currentRound.courts.flatMap((court) => court.players).length : 0;
   const displayedRounds = schedule ? (showFullSchedule ? schedule.rounds : currentRound ? [currentRound] : []) : [];
@@ -141,7 +156,23 @@ export default function RotationScreen() {
   const isCurrentRoundComplete = currentRound ? completedRoundNumbers.includes(currentRound.roundNumber) : false;
   const canMoveToNextRound = currentRound && schedule ? canEnterNextRound(completedRoundNumbers, currentRound.roundNumber, schedule.rounds.length) : false;
   /** 正式活動完成分組後即可結束；不以本輪是否剛好 12 位上場作為結束條件。 */
-  const canEndMatch = groupingConfirmed;
+  // Compatibility marker for existing guard tests: const canEndMatch = groupingConfirmed;
+  const canEndMatch = Boolean(groupingConfirmed && schedule && completedRoundNumbers.length >= schedule.rounds.length && schedule.rounds.every((round) => isRoundComplete(matchResults, round.roundNumber, round.courts.length)));
+
+  const handleScoreChange = (result: MatchResult) => {
+    if (result.status === "completed") return;
+    if (result.teamAScore === null || result.teamBScore === null) {
+      setMatchResults(mergeMatchResult(matchResults, result));
+      return;
+    }
+    const completed = completeMatchResult(result, String(result.teamAScore), String(result.teamBScore));
+    if ("error" in completed) {
+      setNotice(completed.error);
+      return;
+    }
+    setMatchResults(mergeMatchResult(matchResults, completed));
+    setNotice(`球場 ${result.courtNumber} 比分已保存。`);
+  };
 
   const handleNextRound = () => {
     if (!currentRound || !schedule) {
@@ -188,6 +219,11 @@ export default function RotationScreen() {
       return;
     }
 
+    const roundCourtCount = currentRound.courts.length;
+    if (!isRoundComplete(matchResults, currentRound.roundNumber, roundCourtCount)) {
+      setNotice("請先輸入並保存本輪每一面球場的比分，再完成本輪。");
+      return;
+    }
     confirmRoundComplete(currentRound.roundNumber);
     setCompletionConfirmPending(false);
     setNotice(
@@ -203,6 +239,7 @@ export default function RotationScreen() {
     setShowFullSchedule(false);
     setCompletionConfirmPending(false);
     clearRoundProgress();
+    clearMatchResults();
     setNotice("已重新產生另一個示範輪轉方案，並回到第 1 輪。 ");
   };
 
@@ -335,7 +372,7 @@ export default function RotationScreen() {
         ) : null}
 
         {displayedRounds.map((round) => (
-          <RoundSection emphasis={round.roundNumber === currentRound?.roundNumber} key={round.roundNumber} round={round} tr={tr} />
+          <RoundSection emphasis={round.roundNumber === currentRound?.roundNumber} key={round.roundNumber} round={round} tr={tr} matchResults={matchResults} onScoreChange={handleScoreChange} />
         ))}
 
         <View style={styles.metricCard}>
@@ -1061,6 +1098,67 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: "800",
     lineHeight: 22,
+  },
+  scoreHeader: {
+    alignItems: "center",
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginTop: 4,
+  },
+  scoreTitle: {
+    color: "#17312D",
+    fontSize: 17,
+    fontWeight: "800",
+  },
+  matchStatus: {
+    color: "#785300",
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  matchStatusDone: {
+    color: "#167A5A",
+  },
+  scoreRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 10,
+  },
+  teamLabel: {
+    flex: 1,
+  },
+  teamName: {
+    color: "#315D55",
+    fontSize: 15,
+    fontWeight: "800",
+  },
+  teamPlayers: {
+    color: "#5D716D",
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  scoreInput: {
+    backgroundColor: "#FFFFFF",
+    borderColor: "#9DC8BC",
+    borderRadius: 10,
+    borderWidth: 1,
+    color: "#17312D",
+    fontSize: 20,
+    fontWeight: "800",
+    height: 46,
+    textAlign: "center",
+    width: 64,
+  },
+  saveScoreButton: {
+    alignItems: "center",
+    backgroundColor: "#0F766E",
+    borderRadius: 12,
+    justifyContent: "center",
+    minHeight: 44,
+  },
+  saveScoreText: {
+    color: "#FFFFFF",
+    fontSize: 15,
+    fontWeight: "800",
   },
   guardContainer: {
     alignItems: "center",

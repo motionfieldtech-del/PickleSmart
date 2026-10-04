@@ -24,6 +24,23 @@ async function confirmRoster(page: Page) {
   await expect(page.getByText("名單已確認，可開始分組。", { exact: true })).toBeVisible();
 }
 
+async function saveRoundScores(page: Page) {
+  const teamAInputs = page.locator('input[data-testid^="score-input-"][data-testid$="-a"]');
+  const teamBInputs = page.locator('input[data-testid^="score-input-"][data-testid$="-b"]');
+  const saveButtons = page.locator('[data-testid^="save-score-"]');
+  const courtCount = await saveButtons.count();
+
+  expect(await teamAInputs.count()).toBe(courtCount);
+  expect(await teamBInputs.count()).toBe(courtCount);
+  for (let courtIndex = 0; courtIndex < courtCount; courtIndex += 1) {
+    await teamAInputs.nth(courtIndex).fill("11");
+    await teamBInputs.nth(courtIndex).fill("9");
+  }
+  while (await saveButtons.count() > 0) {
+    await saveButtons.first().click();
+  }
+}
+
 test.describe("Phase 2B-7 browser lifecycle", () => {
   test.use({ viewport: mobileViewport });
 
@@ -85,6 +102,7 @@ test.describe("Phase 2B-7 browser lifecycle", () => {
 
     for (let round = 1; round <= 4; round += 1) {
       await expect(page.getByText(`第 ${round} 輪`, { exact: true })).toBeVisible();
+      await saveRoundScores(page);
       await page.getByTestId("complete-round-button").click();
       await page.getByTestId("confirm-round-completion-button").click();
       if (round < 4) {

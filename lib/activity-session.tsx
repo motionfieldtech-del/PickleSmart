@@ -4,6 +4,7 @@ import { classifyActivityLoad } from "./activity-load";
 import { calculateAfs, type AfsResult } from "./afs";
 import type { Player } from "./grouping";
 import type { RotationSchedule } from "./rotation";
+import type { MatchResult } from "./match-results";
 import { createResearchActivity, type ResearchActivity, type ResearchActivityInput } from "./research-types";
 import { researchFeedbackRepository } from "./research-feedback-repository";
 import { ACTIVITY_SESSION_STORAGE_KEY, localPersistenceAdapter, type PersistenceAdapter, PersistenceFormatError } from "./persistence-adapter";
@@ -36,6 +37,7 @@ export type ActivitySessionState = {
   researchActivityConfig: ResearchActivityInput | null;
   groupingParticipantIds: string[] | null;
   rotationSchedule: RotationSchedule | null;
+  matchResults: MatchResult[];
 };
 
 export type RosterConfirmationGuardMessage = {
@@ -75,6 +77,7 @@ export function createInitialActivitySession(initialPlayers: Player[] = [], save
     researchActivityConfig: null,
     groupingParticipantIds: null,
     rotationSchedule: null,
+    matchResults: [],
   };
 }
 
@@ -172,6 +175,7 @@ export function restoreActivitySession(value: unknown): ActivitySessionState {
     rotationSchedule: stored.rotationSchedule && typeof stored.rotationSchedule === "object"
       ? stored.rotationSchedule as RotationSchedule
       : null,
+    matchResults: Array.isArray(stored.matchResults) ? stored.matchResults as MatchResult[] : [],
   });
 }
 
@@ -263,6 +267,8 @@ type ActivitySessionContextValue = ActivitySessionState & {
   configureResearchActivity: (config: ResearchActivityInput) => void;
   setGroupingParticipantIds: (ids: string[]) => void;
   setRotationSchedule: (schedule: RotationSchedule) => void;
+  setMatchResults: (results: MatchResult[]) => void;
+  clearMatchResults: () => void;
   clearCompletedActivitySummary: () => void;
   resetWorkflow: () => void;
 };
@@ -439,6 +445,14 @@ export function ActivitySessionProvider({ children, persistenceAdapter = localPe
     setSession((current) => ({ ...current, rotationSchedule: schedule }));
   }, []);
 
+  const setMatchResults = useCallback((results: MatchResult[]) => {
+    setSession((current) => ({ ...current, matchResults: results }));
+  }, []);
+
+  const clearMatchResults = useCallback(() => {
+    setSession((current) => ({ ...current, matchResults: [] }));
+  }, []);
+
   const clearCompletedActivitySummary = useCallback(() => {
     setSession((current) => ({ ...current, completedActivitySummary: null }));
   }, []);
@@ -467,10 +481,12 @@ export function ActivitySessionProvider({ children, persistenceAdapter = localPe
       configureResearchActivity,
       setGroupingParticipantIds,
       setRotationSchedule,
+      setMatchResults,
+      clearMatchResults,
       clearCompletedActivitySummary,
       resetWorkflow,
     }),
-    [addGuestPlayer, addSavedPlayerToActivity, beginCheckIn, checkInPlayer, clearCompletedActivitySummary, clearGroupingConfirmation, clearRoundProgress, completeActivity, configureResearchActivity, confirmGrouping, confirmRoster, confirmRoundComplete, newPlayersThisSession, resetWorkflow, selectRestingPlayer, session, setGroupingParticipantIds, setPlayerRpe, setRotationSchedule],
+    [addGuestPlayer, addSavedPlayerToActivity, beginCheckIn, checkInPlayer, clearCompletedActivitySummary, clearGroupingConfirmation, clearMatchResults, clearRoundProgress, completeActivity, configureResearchActivity, confirmGrouping, confirmRoster, confirmRoundComplete, newPlayersThisSession, resetWorkflow, selectRestingPlayer, session, setGroupingParticipantIds, setMatchResults, setPlayerRpe, setRotationSchedule],
   );
 
   return <ActivitySessionContext.Provider value={value}>{children}</ActivitySessionContext.Provider>;
