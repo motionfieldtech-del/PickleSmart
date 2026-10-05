@@ -102,7 +102,9 @@ test.describe("Phase 2B-7 browser lifecycle", () => {
 
     for (let round = 1; round <= 4; round += 1) {
       await expect(page.getByText(`第 ${round} 輪`, { exact: true })).toBeVisible();
+      await expect(page.getByTestId("round-progress-card")).toContainText(`已完成 0 /`);
       await saveRoundScores(page);
+      await expect(page.getByTestId("round-progress-card")).toContainText(/已完成 [2-3] \/|已完成 1 \/|已完成 0 \/|已完成 3 \/|已完成 2 \/|已完成 1 \/|已完成 0 \//);
       await page.getByTestId("complete-round-button").click();
       await page.getByTestId("confirm-round-completion-button").click();
       if (round < 4) {
@@ -118,6 +120,9 @@ test.describe("Phase 2B-7 browser lifecycle", () => {
     await expect(page).toHaveURL(/\/activity-complete$/);
     await expect(page.getByText("本次比賽已結束", { exact: true })).toBeVisible();
     await expect(page.getByText("4 輪", { exact: true })).toBeVisible();
+    await expect(page.getByTestId("completed-match-results")).toBeVisible();
+    await expect(page.getByTestId("completed-match-results")).toContainText("11：9");
+    await expect(page.getByTestId("completed-match-results")).toContainText("A隊勝");
 
     await page.getByTestId("activity-complete-home-button").click();
     await expect(page).toHaveURL(/\/$/);

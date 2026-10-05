@@ -163,3 +163,25 @@ describe("主要操作入口繫結", () => {
     expect(mobileScreenSources.every((source) => !source.includes('position: "absolute"'))).toBe(true);
   });
 });
+
+
+describe("V1.2 today activity UX wiring", () => {
+  it("shows activity state and a continue action on the homepage", () => {
+    expect(homeSource).toContain("workflowStarted");
+    expect(homeSource).toContain('testID="activity-status-card"');
+    expect(homeSource).toContain('testID="continue-activity-button"');
+    expect(homeSource).toContain("今日活動進行中");
+  });
+  it("requires explicit score confirmation and protects completed results", () => {
+    expect(rotationSource).toContain("onDraftScoreChange");
+    expect(rotationSource).toContain("handleConfirmScore");
+    expect(rotationSource).toContain("已有比賽結果，無法直接重新產生輪轉");
+    expect(rotationSource).toContain("disabled={isLastRound || !canMoveToNextRound}");
+    expect(rotationSource).toContain('testID="round-progress-card"');
+  });
+  it("renders completed match result snapshots", () => {
+    expect(activityCompleteSource).toContain('testID="completed-match-results"');
+    expect(activityCompleteSource).toContain("matchResultsSnapshot");
+    expect(activityCompleteSource).toContain("今天每一場比賽的結果都有保存");
+  });
+});

@@ -14,6 +14,10 @@ export default function ActivityCompleteScreen() {
   const { completedActivitySummary, completedResearchActivity, savedPlayers, clearCompletedActivitySummary } = useActivitySession();
   const researchActivity = completedResearchActivity;
   const feedbackUrl = researchActivity?.feedbackToken ? buildFeedbackUrl(researchActivity.feedbackToken) : null;
+  const matchResultsSnapshot = completedActivitySummary?.matchResultsSnapshot ?? [];
+  const rotationScheduleSnapshot = completedActivitySummary?.rotationScheduleSnapshot ?? null;
+  const playerNameById = (playerId: string) => rotationScheduleSnapshot?.rounds.flatMap((round) => round.courts.flatMap((court) => court.players)).find((player) => player.id === playerId)?.name ?? playerId;
+  const snapshotRounds = rotationScheduleSnapshot?.rounds ?? [];
 
   const handleHome = () => {
     clearCompletedActivitySummary();
@@ -42,6 +46,36 @@ export default function ActivityCompleteScreen() {
         <View style={styles.infoCard}>
           <MaterialCommunityIcons color="#0F766E" name="information-outline" size={23} />
           <Text style={styles.infoText}>{tr("已保留的球友共有")} {savedPlayers.length} {tr("位")}，{tr("僅存在本機球友資料中；他們不會自動成為下一場活動的參加者。")}</Text>
+        </View>
+
+        <View style={styles.resultsCard} testID="completed-match-results">
+          <View style={styles.resultsHeader}>
+            <MaterialCommunityIcons color="#0F766E" name="scoreboard-outline" size={25} />
+            <View style={styles.resultsHeaderText}>
+              <Text style={styles.resultsTitle}>今日比賽結果</Text>
+              <Text style={styles.resultsSubtitle}>今天每一場比賽的結果都有保存。</Text>
+            </View>
+          </View>
+          {snapshotRounds.length > 0 ? snapshotRounds.map((round) => (
+            <View key={round.roundNumber} style={styles.resultRound}>
+              <Text style={styles.resultRoundTitle}>第 {round.roundNumber} 輪</Text>
+              {round.courts.map((court) => {
+                const result = matchResultsSnapshot.find((item) => item.matchId === `round-${round.roundNumber}-court-${court.courtNumber}`);
+                const teamA = result?.teamAPlayerIds ?? court.players.slice(0, 2).map((player) => player.id);
+                const teamB = result?.teamBPlayerIds ?? court.players.slice(2, 4).map((player) => player.id);
+                return (
+                  <View key={court.courtNumber} style={styles.resultMatch}>
+                    <Text style={styles.resultCourtTitle}>球場 {court.courtNumber}</Text>
+                    <Text style={styles.resultTeam}>A隊：{teamA.map(playerNameById).join("＋")}</Text>
+                    <Text style={styles.resultVs}>VS</Text>
+                    <Text style={styles.resultTeam}>B隊：{teamB.map(playerNameById).join("＋")}</Text>
+                    <Text style={styles.resultScore}>{result?.status === "completed" ? `${result.teamAScore}：${result.teamBScore}` : "尚未完成"}</Text>
+                    {result?.status === "completed" ? <Text style={styles.resultWinner}>🏆 {result.winnerTeam === "A" ? "A隊勝" : "B隊勝"}</Text> : null}
+                  </View>
+                );
+              })}
+            </View>
+          )) : <Text style={styles.resultsEmpty}>目前沒有可顯示的比賽結果。</Text>}
         </View>
 
         {completedActivitySummary?.afsResult ? (
@@ -121,6 +155,20 @@ const styles = StyleSheet.create({
   divider: { backgroundColor: "#DDE9E5", width: 1 },
   infoCard: { alignItems: "flex-start", backgroundColor: "#EAF5F1", borderColor: "#BBDCD0", borderRadius: 17, borderWidth: 1, flexDirection: "row", gap: 9, padding: 15 },
   infoText: { color: "#315D55", flex: 1, fontSize: 15, fontWeight: "600", lineHeight: 22 },
+  resultsCard: { backgroundColor: "#FFFFFF", borderColor: "#BBDCD0", borderRadius: 20, borderWidth: 1, gap: 12, padding: 16 },
+  resultsHeader: { alignItems: "center", flexDirection: "row", gap: 10 },
+  resultsHeaderText: { flex: 1 },
+  resultsTitle: { color: "#17312D", fontSize: 21, fontWeight: "800", lineHeight: 29 },
+  resultsSubtitle: { color: "#315D55", fontSize: 14, lineHeight: 20, marginTop: 2 },
+  resultRound: { borderTopColor: "#DDE9E5", borderTopWidth: 1, gap: 8, paddingTop: 12 },
+  resultRoundTitle: { color: "#0F766E", fontSize: 18, fontWeight: "900" },
+  resultMatch: { backgroundColor: "#F4FAF7", borderRadius: 14, gap: 3, padding: 12 },
+  resultCourtTitle: { color: "#17312D", fontSize: 15, fontWeight: "900" },
+  resultTeam: { color: "#315D55", fontSize: 15, fontWeight: "700", lineHeight: 21 },
+  resultVs: { color: "#6C8580", fontSize: 12, fontWeight: "900" },
+  resultScore: { color: "#0F766E", fontSize: 23, fontWeight: "900", marginTop: 2 },
+  resultWinner: { color: "#167A5A", fontSize: 15, fontWeight: "900" },
+  resultsEmpty: { color: "#6C8580", fontSize: 15 },
   feedbackCard: { alignItems: "center", backgroundColor: "#F0F7F4", borderColor: "#BBDCD0", borderRadius: 20, borderWidth: 1, gap: 10, padding: 16 },
   feedbackTitle: { color: "#17312D", fontSize: 21, fontWeight: "800", lineHeight: 29, textAlign: "center" },
   feedbackDescription: { color: "#315D55", fontSize: 15, fontWeight: "600", lineHeight: 22, textAlign: "center" },

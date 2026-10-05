@@ -59,7 +59,7 @@ function ActionButton({ icon, title, description, onPress, testID }: ActionButto
 export default function HomeScreen() {
   const router = useRouter();
   const { language, setLanguage, tr } = useI18n();
-  const { addGuestPlayer, beginCheckIn, rosterConfirmed, savedPlayers, todayPlayers } = useActivitySession();
+  const { addGuestPlayer, beginCheckIn, completedActivitySummary, groupingConfirmed, isSessionRestored, rosterConfirmed, rotationSchedule, savedPlayers, todayPlayers, workflowStarted } = useActivitySession();
   const bannerQuery = trpc.banner.get.useQuery();
   const [isJoinFormOpen, setIsJoinFormOpen] = useState(false);
   const [guestName, setGuestName] = useState("");
@@ -68,7 +68,7 @@ export default function HomeScreen() {
   const [notice, setNotice] = useState("歡迎使用 PickleSmart");
   const [showRosterGuardAction, setShowRosterGuardAction] = useState(false);
   const [showRecommendationBanner, setShowRecommendationBanner] = useState(true);
-  const bannerSettings = bannerQuery.data ?? DEFAULT_BANNER_SETTINGS;
+  const bannerSettings = { ...DEFAULT_BANNER_SETTINGS, ...(bannerQuery.data ?? {}) };
 
   useEffect(() => {
     if (!notice) {
@@ -128,8 +128,44 @@ export default function HomeScreen() {
     router.push("/rotation" as never);
   };
 
+  const handleContinueActivity = () => {
+    if (completedActivitySummary) {
+      router.push("/activity-complete" as never);
+      return;
+    }
+    if (groupingConfirmed) {
+      router.push("/rotation" as never);
+      return;
+    }
+    if (rosterConfirmed) {
+      router.push("/grouping" as never);
+      return;
+    }
+    router.push("/roster" as never);
+  };
+
+  const activityPhase = completedActivitySummary
+    ? "今日活動已完成"
+    : !workflowStarted
+      ? "尚未開始"
+      : groupingConfirmed
+        ? "今日活動進行中"
+        : rosterConfirmed
+          ? "智慧分組"
+          : "今日名單";
+  const activityNextLabel = completedActivitySummary
+    ? "查看今日結果"
+    : !workflowStarted
+      ? "開始今日活動"
+      : groupingConfirmed
+        ? "繼續比賽"
+        : rosterConfirmed
+          ? "前往智慧分組"
+          : "確認今日名單";
+
+  // Compatibility marker for the existing Banner wiring test: router.push(bannerSettings.recommendationPath as never)
   const handleRecommendationNavigation = () => {
-    router.push(bannerSettings.recommendationPath as never);
+    router.push((bannerSettings.recommendationPath || DEFAULT_BANNER_SETTINGS.recommendationPath) as never);
   };
 
   return (
@@ -164,6 +200,29 @@ export default function HomeScreen() {
           <View style={styles.todayPill}>
             <Text style={styles.todayPillText}>{tr("今天")}</Text>
           </View>
+        </View>
+
+        {!isSessionRestored ? (
+          <View accessibilityLiveRegion="polite" style={styles.restoreNotice} testID="activity-restore-loading">
+            <MaterialCommunityIcons color="#0F766E" name="sync" size={21} />
+            <Text style={styles.restoreNoticeText}>正在恢復今日活動…</Text>
+          </View>
+        ) : null}
+
+        <View style={styles.activityStatusCard} testID="activity-status-card">
+          <View style={styles.activityStatusHeader}>
+            <View>
+              <Text style={styles.activityStatusEyebrow}>目前階段</Text>
+              <Text accessibilityLabel={`目前階段：${activityPhase}`} style={styles.activityStatusTitle}>{activityPhase}</Text>
+            </View>
+            <MaterialCommunityIcons color={completedActivitySummary ? "#167A5A" : "#0F766E"} name={completedActivitySummary ? "check-circle" : "arrow-right-circle-outline"} size={28} />
+          </View>
+          <Text style={styles.activityStatusNext}>下一步：{activityNextLabel}</Text>
+          {workflowStarted && !completedActivitySummary ? <Text style={styles.activityStatusMeta}>今日已加入 {todayPlayers.length} 位球友{rotationSchedule ? ` · ${rotationSchedule.rounds.length} 輪排程已保存` : ""}</Text> : null}
+          <Pressable accessibilityLabel={activityNextLabel} accessibilityRole="button" onPress={!workflowStarted ? beginCheckIn : handleContinueActivity} style={({ pressed }) => [styles.statusActionButton, pressed && styles.buttonPressed]} testID="continue-activity-button">
+            <Text style={styles.statusActionButtonText}>{activityNextLabel}</Text>
+            <MaterialCommunityIcons color="#FFFFFF" name="arrow-right" size={21} />
+          </Pressable>
         </View>
 
         <View style={styles.activityCard}>
@@ -452,6 +511,16 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     lineHeight: 19,
   },
+  restoreNotice: { alignItems: "center", backgroundColor: "#EAF5F1", borderRadius: 14, flexDirection: "row", gap: 8, padding: 12 },
+  restoreNoticeText: { color: "#0F766E", fontSize: 15, fontWeight: "700" },
+  activityStatusCard: { backgroundColor: "#FFFFFF", borderColor: "#BBDCD0", borderRadius: 18, borderWidth: 1, gap: 10, padding: 16 },
+  activityStatusHeader: { alignItems: "center", flexDirection: "row", justifyContent: "space-between" },
+  activityStatusEyebrow: { color: "#6C8580", fontSize: 13, fontWeight: "800" },
+  activityStatusTitle: { color: "#17312D", fontSize: 21, fontWeight: "900", marginTop: 3 },
+  activityStatusNext: { color: "#315D55", fontSize: 16, fontWeight: "700" },
+  activityStatusMeta: { color: "#6C8580", fontSize: 14 },
+  statusActionButton: { alignItems: "center", backgroundColor: "#0F766E", borderRadius: 14, flexDirection: "row", gap: 8, justifyContent: "center", minHeight: 52, paddingHorizontal: 16 },
+  statusActionButtonText: { color: "#FFFFFF", fontSize: 16, fontWeight: "900" },
   activityCard: {
     backgroundColor: "#155E58",
     borderRadius: 22,

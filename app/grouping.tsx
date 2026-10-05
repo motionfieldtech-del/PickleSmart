@@ -280,8 +280,8 @@ export default function GroupingScreen() {
                 <MaterialCommunityIcons color="#FFFFFF" name="account-group-outline" size={29} />
               </View>
               <View style={styles.introTextGroup}>
-                <Text style={styles.introTitle}>{tr("今日活動正式名單")}</Text>
-                <Text style={styles.introDescription}>{tr("總參加")} {todayPlayers.length} {tr("位")}；{tr("已報到")} {checkedInPlayers.length} {tr("位")}</Text>
+                <Text style={styles.introTitle}>{tr("目前階段：智慧分組")}</Text>
+                <Text style={styles.introDescription}>{tr("目前參與")} {checkedInPlayers.length} {tr("位球友")}；{tr("總名單")} {todayPlayers.length} {tr("位")}</Text>
               </View>
             </View>
 

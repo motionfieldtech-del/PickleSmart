@@ -11,6 +11,8 @@ import {
   settleCompletedActivity,
 } from "../lib/activity-session";
 import { createDemoPlayers } from "../lib/demo-session";
+import { createPendingMatchResult, completeMatchResult } from "../lib/match-results";
+import { createSmartRotationSchedule } from "../lib/rotation";
 import type { Player } from "../lib/grouping";
 
 function player(id: string, name = id): Player {
@@ -59,6 +61,28 @@ describe("Phase 2B-6 runtime flow contracts", () => {
     expect(settled.nextSession.groupingConfirmed).toBe(false);
     expect(settled.nextSession.completedRoundNumbers).toEqual([]);
     expect(settled.nextSession.restingPlayerId).toBeNull();
+  });
+
+  it("preserves completed match results and rotation schedule in the completed activity snapshot", () => {
+    const players = Array.from({ length: 8 }, (_, index) => player(`p-${index + 1}`, `球友${index + 1}`));
+    const schedule = createSmartRotationSchedule(players, 0);
+    const pending = createPendingMatchResult(schedule.rounds[0], schedule.rounds[0].courts[0]);
+    const completed = completeMatchResult(pending, "11", "8", "2026-10-04T00:00:00.000Z");
+    if ("error" in completed) throw new Error(completed.error);
+    const current = {
+      ...createInitialActivitySession(players, []),
+      checkedInPlayerIds: players.map((item) => item.id),
+      rosterConfirmed: true,
+      groupingConfirmed: true,
+      completedRoundNumbers: [1, 2, 3, 4],
+      rotationSchedule: schedule,
+      matchResults: [completed],
+    };
+    const settled = settleCompletedActivity(current, "keep");
+    expect(settled.summary.matchResultsSnapshot).toHaveLength(1);
+    expect(settled.summary.matchResultsSnapshot[0]).toMatchObject({ matchId: "round-1-court-1", status: "completed", teamAScore: 11, teamBScore: 8, winnerTeam: "A" });
+    expect(settled.summary.rotationScheduleSnapshot?.rounds).toHaveLength(4);
+    expect(settled.nextSession.matchResults).toEqual([]);
   });
 
   it("restores valid confirmation state and normalizes invalid confirmation state", () => {

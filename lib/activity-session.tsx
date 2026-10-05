@@ -17,6 +17,9 @@ export type CompletedActivitySummary = {
   groupingCompleted: boolean;
   status: "已完成";
   afsResult: AfsResult;
+  /** Completed activity result snapshot retained after active-session reset. */
+  matchResultsSnapshot: MatchResult[];
+  rotationScheduleSnapshot: RotationSchedule | null;
 };
 
 export type ActivitySessionState = {
@@ -150,7 +153,13 @@ export function restoreActivitySession(value: unknown): ActivitySessionState {
   const newPlayerThisSessionIds = Array.isArray(stored.newPlayerThisSessionIds) ? stored.newPlayerThisSessionIds.filter((id): id is string => typeof id === "string" && validTodayPlayerIds.has(id)) : [];
   const completedRoundNumbers = Array.isArray(stored.completedRoundNumbers) ? stored.completedRoundNumbers.filter((round): round is number => typeof round === "number" && round >= 1 && round <= 4) : [];
   const completedActivitySummary = stored.completedActivitySummary && typeof stored.completedActivitySummary === "object"
-    ? stored.completedActivitySummary as CompletedActivitySummary
+    ? {
+      ...(stored.completedActivitySummary as CompletedActivitySummary),
+      matchResultsSnapshot: Array.isArray((stored.completedActivitySummary as Partial<CompletedActivitySummary>).matchResultsSnapshot)
+        ? (stored.completedActivitySummary as Partial<CompletedActivitySummary>).matchResultsSnapshot as MatchResult[]
+        : [],
+      rotationScheduleSnapshot: (stored.completedActivitySummary as Partial<CompletedActivitySummary>).rotationScheduleSnapshot ?? null,
+    }
     : null;
 
   return normalizeRosterConfirmation({
@@ -229,6 +238,8 @@ export function settleCompletedActivity(session: ActivitySessionState, choice: A
     completedRoundCount: session.completedRoundNumbers.length,
     groupingCompleted: session.groupingConfirmed,
     status: "已完成",
+    matchResultsSnapshot: session.matchResults.map((result) => ({ ...result, teamAPlayerIds: [...result.teamAPlayerIds], teamBPlayerIds: [...result.teamBPlayerIds] })),
+    rotationScheduleSnapshot: session.rotationSchedule ? JSON.parse(JSON.stringify(session.rotationSchedule)) as RotationSchedule : null,
     afsResult: calculateAfs({
       activityId: researchActivity?.activityId,
       participants: session.todayPlayers.filter((player) => session.checkedInPlayerIds.includes(player.id)),
@@ -271,6 +282,8 @@ type ActivitySessionContextValue = ActivitySessionState & {
   clearMatchResults: () => void;
   clearCompletedActivitySummary: () => void;
   resetWorkflow: () => void;
+  isSessionRestored: boolean;
+  persistenceRecoveryNeeded: boolean;
 };
 
 const ActivitySessionContext = createContext<ActivitySessionContextValue | null>(null);
@@ -465,6 +478,8 @@ export function ActivitySessionProvider({ children, persistenceAdapter = localPe
   const value = useMemo(
     () => ({
       ...session,
+      isSessionRestored,
+      persistenceRecoveryNeeded,
       newPlayersThisSession,
       beginCheckIn,
       addGuestPlayer,
@@ -486,7 +501,7 @@ export function ActivitySessionProvider({ children, persistenceAdapter = localPe
       clearCompletedActivitySummary,
       resetWorkflow,
     }),
-    [addGuestPlayer, addSavedPlayerToActivity, beginCheckIn, checkInPlayer, clearCompletedActivitySummary, clearGroupingConfirmation, clearMatchResults, clearRoundProgress, completeActivity, configureResearchActivity, confirmGrouping, confirmRoster, confirmRoundComplete, newPlayersThisSession, resetWorkflow, selectRestingPlayer, session, setGroupingParticipantIds, setMatchResults, setPlayerRpe, setRotationSchedule],
+    [addGuestPlayer, addSavedPlayerToActivity, beginCheckIn, checkInPlayer, clearCompletedActivitySummary, clearGroupingConfirmation, clearMatchResults, clearRoundProgress, completeActivity, configureResearchActivity, confirmGrouping, confirmRoster, confirmRoundComplete, isSessionRestored, newPlayersThisSession, persistenceRecoveryNeeded, resetWorkflow, selectRestingPlayer, session, setGroupingParticipantIds, setMatchResults, setPlayerRpe, setRotationSchedule],
   );
 
   return <ActivitySessionContext.Provider value={value}>{children}</ActivitySessionContext.Provider>;

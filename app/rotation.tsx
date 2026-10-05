@@ -43,7 +43,7 @@ function CourtPlayer({ player }: { player: Player }) {
   );
 }
 
-function CourtCard({ court, tr, result, onScoreChange }: { court: CourtAssignment; tr: (text: string) => string; result: MatchResult; onScoreChange: (result: MatchResult) => void }) {
+function CourtCard({ court, tr, result, scoreInputs, onDraftScoreChange, onConfirmScore }: { court: CourtAssignment; tr: (text: string) => string; result: MatchResult; scoreInputs: { a: string; b: string } | undefined; onDraftScoreChange: (team: "a" | "b", value: string) => void; onConfirmScore: () => void }) {
   const teamA = result.teamAPlayerIds;
   const teamB = result.teamBPlayerIds;
   return (
@@ -54,14 +54,14 @@ function CourtCard({ court, tr, result, onScoreChange }: { court: CourtAssignmen
       </View>
       <View style={styles.courtPlayerGrid}>{court.players.map((player) => <CourtPlayer key={player.id} player={player} />)}</View>
       <View style={styles.scoreHeader}><Text style={styles.scoreTitle}>比賽結果</Text><Text style={[styles.matchStatus, result.status === "completed" && styles.matchStatusDone]}>{result.status === "completed" ? `已完成：Team ${result.winnerTeam} 勝` : "尚未填寫"}</Text></View>
-      <View style={styles.scoreRow}><View style={styles.teamLabel}><Text style={styles.teamName}>Team A</Text><Text style={styles.teamPlayers}>{teamA.map((id) => court.players.find((player) => player.id === id)?.name).filter(Boolean).join("、")}</Text></View><TextInput accessibilityLabel={`球場 ${court.courtNumber} Team A 比分`} keyboardType="number-pad" editable={result.status !== "completed"} value={result.teamAScore === null ? "" : String(result.teamAScore)} onChangeText={(value) => onScoreChange({ ...result, teamAScore: value === "" ? null : Number(value) })} placeholder="0" style={styles.scoreInput} testID={`score-input-${result.matchId}-a`} /></View>
-      <View style={styles.scoreRow}><View style={styles.teamLabel}><Text style={styles.teamName}>Team B</Text><Text style={styles.teamPlayers}>{teamB.map((id) => court.players.find((player) => player.id === id)?.name).filter(Boolean).join("、")}</Text></View><TextInput accessibilityLabel={`球場 ${court.courtNumber} Team B 比分`} keyboardType="number-pad" editable={result.status !== "completed"} value={result.teamBScore === null ? "" : String(result.teamBScore)} onChangeText={(value) => onScoreChange({ ...result, teamBScore: value === "" ? null : Number(value) })} placeholder="0" style={styles.scoreInput} testID={`score-input-${result.matchId}-b`} /></View>
-      {result.status !== "completed" ? <Pressable accessibilityLabel={`儲存球場 ${court.courtNumber} 比分`} accessibilityRole="button" onPress={() => onScoreChange(result)} style={styles.saveScoreButton} testID={`save-score-${result.matchId}`}><Text style={styles.saveScoreText}>儲存比分</Text></Pressable> : null}
+      <View style={styles.scoreRow}><View style={styles.teamLabel}><Text style={styles.teamName}>Team A</Text><Text style={styles.teamPlayers}>{teamA.map((id) => court.players.find((player) => player.id === id)?.name).filter(Boolean).join("、")}</Text></View><TextInput accessibilityLabel={`球場 ${court.courtNumber} Team A 比分`} keyboardType="number-pad" editable={result.status !== "completed"} value={scoreInputs?.a ?? (result.teamAScore === null ? "" : String(result.teamAScore))} onChangeText={(value) => onDraftScoreChange("a", value)} placeholder="0" style={styles.scoreInput} testID={`score-input-${result.matchId}-a`} /></View>
+      <View style={styles.scoreRow}><View style={styles.teamLabel}><Text style={styles.teamName}>Team B</Text><Text style={styles.teamPlayers}>{teamB.map((id) => court.players.find((player) => player.id === id)?.name).filter(Boolean).join("、")}</Text></View><TextInput accessibilityLabel={`球場 ${court.courtNumber} Team B 比分`} keyboardType="number-pad" editable={result.status !== "completed"} value={scoreInputs?.b ?? (result.teamBScore === null ? "" : String(result.teamBScore))} onChangeText={(value) => onDraftScoreChange("b", value)} placeholder="0" style={styles.scoreInput} testID={`score-input-${result.matchId}-b`} /></View>
+      {result.status !== "completed" ? <Pressable accessibilityLabel={`儲存球場 ${court.courtNumber} 比分`} accessibilityRole="button" onPress={onConfirmScore} style={styles.saveScoreButton} testID={`save-score-${result.matchId}`}><Text style={styles.saveScoreText}>儲存比分</Text></Pressable> : null}
     </View>
   );
 }
 
-function RoundSection({ round, emphasis, tr, matchResults, onScoreChange }: { round: RotationRound; emphasis: boolean; tr: (text: string) => string; matchResults: MatchResult[]; onScoreChange: (result: MatchResult) => void }) {
+function RoundSection({ round, emphasis, tr, matchResults, scoreInputs, onDraftScoreChange, onConfirmScore }: { round: RotationRound; emphasis: boolean; tr: (text: string) => string; matchResults: MatchResult[]; scoreInputs: Record<string, { a: string; b: string }>; onDraftScoreChange: (matchId: string, team: "a" | "b", value: string) => void; onConfirmScore: (matchId: string) => void }) {
   return (
     <View style={[styles.roundSection, emphasis && styles.roundSectionEmphasis]}>
       <View style={styles.roundHeader}>
@@ -86,7 +86,7 @@ function RoundSection({ round, emphasis, tr, matchResults, onScoreChange }: { ro
       </View>
       <View style={styles.courtList}>
         {round.courts.map((court) => (
-          <CourtCard court={court} key={court.courtNumber} tr={tr} result={matchResults.find((result) => result.matchId === getMatchId(round.roundNumber, court.courtNumber)) ?? createPendingMatchResult(round, court)} onScoreChange={onScoreChange} />
+          <CourtCard court={court} key={court.courtNumber} tr={tr} result={matchResults.find((result) => result.matchId === getMatchId(round.roundNumber, court.courtNumber)) ?? createPendingMatchResult(round, court)} scoreInputs={scoreInputs[getMatchId(round.roundNumber, court.courtNumber)]} onDraftScoreChange={(team, value) => onDraftScoreChange(getMatchId(round.roundNumber, court.courtNumber), team, value)} onConfirmScore={() => onConfirmScore(getMatchId(round.roundNumber, court.courtNumber))} />
         ))}
       </View>
     </View>
@@ -118,6 +118,7 @@ export default function RotationScreen() {
   const [showFullSchedule, setShowFullSchedule] = useState(false);
   const [completionConfirmPending, setCompletionConfirmPending] = useState(false);
   const [endMatchStep, setEndMatchStep] = useState<"begin-confirm" | "choices" | "delete-confirm" | null>(null);
+  const [scoreInputs, setScoreInputs] = useState<Record<string, { a: string; b: string }>>({});
   const [notice, setNotice] = useState("輪轉排程會使用今日正式活動中本輪上場的球友。");
 
   const checkedInPlayers = useMemo(() => todayPlayers.filter((player) => checkedInPlayerIds.includes(player.id)), [checkedInPlayerIds, todayPlayers]);
@@ -153,25 +154,30 @@ export default function RotationScreen() {
   const currentActiveCount = currentRound ? currentRound.courts.flatMap((court) => court.players).length : 0;
   const displayedRounds = schedule ? (showFullSchedule ? schedule.rounds : currentRound ? [currentRound] : []) : [];
   const isLastRound = schedule ? currentRoundIndex === schedule.rounds.length - 1 : true;
-  const isCurrentRoundComplete = currentRound ? completedRoundNumbers.includes(currentRound.roundNumber) : false;
+  const currentRoundCompletedCount = currentRound ? currentRound.courts.filter((court) => matchResults.some((result) => result.matchId === getMatchId(currentRound.roundNumber, court.courtNumber) && result.status === "completed")).length : 0;
+  const pendingCourtNumbers = currentRound ? currentRound.courts.filter((court) => !matchResults.some((result) => result.matchId === getMatchId(currentRound.roundNumber, court.courtNumber) && result.status === "completed")).map((court) => court.courtNumber) : [];
+  const isCurrentRoundComplete = currentRound ? isRoundComplete(matchResults, currentRound.roundNumber, currentRound.courts.length) && completedRoundNumbers.includes(currentRound.roundNumber) : false;
   const canMoveToNextRound = currentRound && schedule ? canEnterNextRound(completedRoundNumbers, currentRound.roundNumber, schedule.rounds.length) : false;
   /** 正式活動完成分組後即可結束；不以本輪是否剛好 12 位上場作為結束條件。 */
   // Compatibility marker for existing guard tests: const canEndMatch = groupingConfirmed;
   const canEndMatch = Boolean(groupingConfirmed && schedule && completedRoundNumbers.length >= schedule.rounds.length && schedule.rounds.every((round) => isRoundComplete(matchResults, round.roundNumber, round.courts.length)));
 
-  const handleScoreChange = (result: MatchResult) => {
-    if (result.status === "completed") return;
-    if (result.teamAScore === null || result.teamBScore === null) {
-      setMatchResults(mergeMatchResult(matchResults, result));
-      return;
-    }
-    const completed = completeMatchResult(result, String(result.teamAScore), String(result.teamBScore));
+  const handleDraftScoreChange = (matchId: string, team: "a" | "b", value: string) => {
+    setScoreInputs((current) => ({ ...current, [matchId]: { a: current[matchId]?.a ?? "", b: current[matchId]?.b ?? "", [team]: value } }));
+  };
+
+  const handleConfirmScore = (matchId: string) => {
+    const result = matchResults.find((item) => item.matchId === matchId);
+    if (!result || result.status === "completed") return;
+    const draft = scoreInputs[matchId] ?? { a: result.teamAScore === null ? "" : String(result.teamAScore), b: result.teamBScore === null ? "" : String(result.teamBScore) };
+    const completed = completeMatchResult(result, draft.a, draft.b);
     if ("error" in completed) {
       setNotice(completed.error);
       return;
     }
     setMatchResults(mergeMatchResult(matchResults, completed));
-    setNotice(`球場 ${result.courtNumber} 比分已保存。`);
+    setScoreInputs((current) => { const next = { ...current }; delete next[matchId]; return next; });
+    setNotice(`球場 ${completed.courtNumber} 比賽已完成並保存。`);
   };
 
   const handleNextRound = () => {
@@ -234,6 +240,10 @@ export default function RotationScreen() {
   };
 
   const handleRegenerate = () => {
+    if (matchResults.some((result) => result.status === "completed")) {
+      setNotice("已有比賽結果，無法直接重新產生輪轉。已完成的比賽結果會保留。");
+      return;
+    }
     setRevision((current) => current + 1);
     setCurrentRoundIndex(0);
     setShowFullSchedule(false);
@@ -271,7 +281,7 @@ export default function RotationScreen() {
 
   const handleBack = () => {
     if (workflowStarted && (currentRoundIndex > 0 || completedRoundNumbers.length > 0 || completionConfirmPending)) {
-      Alert.alert("離開輪轉流程？", "本機的本輪完成狀態只會保留到本次操作結束。", [
+      Alert.alert("離開輪轉流程？", "比賽結果會自動保存；已完成的比賽結果會保留。", [
         { text: "繼續作業", style: "cancel" },
         { text: "返回首頁", style: "destructive", onPress: () => router.replace("/") },
       ]);
@@ -363,6 +373,14 @@ export default function RotationScreen() {
             <Text style={styles.workflowWarningText}>請先在「今日分組」確認分組結果，再由主持人完成本輪。</Text>
           </View>
         ) : null}
+        {currentRound ? (
+          <View style={styles.roundProgressCard} testID="round-progress-card">
+            <Text style={styles.roundProgressTitle}>第 {currentRound.roundNumber} 輪 / 共 {schedule?.rounds.length ?? 4} 輪</Text>
+            <Text style={styles.roundProgressCount}>已完成 {currentRoundCompletedCount} / {currentRound.courts.length} 場</Text>
+            <View style={styles.courtProgressList}>{currentRound.courts.map((court) => { const complete = !pendingCourtNumbers.includes(court.courtNumber); return <Text key={court.courtNumber} style={complete ? styles.courtProgressDone : styles.courtProgressPending}>{complete ? "✓" : "○"} 球場{court.courtNumber}</Text>; })}</View>
+            {!isCurrentRoundComplete ? <Text style={styles.roundProgressHint}>{pendingCourtNumbers.length > 0 ? `尚未完成：${pendingCourtNumbers.map((number) => `球場${number}`).join("、")}` : "請完成所有球場比賽結果。"}</Text> : <Text style={styles.roundProgressHint}>本輪所有球場已完成，可以進入下一輪。</Text>}
+          </View>
+        ) : null}
 
         {!isRotationReady ? (
           <View style={styles.workflowWarning} testID="rotation-roster-warning">
@@ -372,7 +390,7 @@ export default function RotationScreen() {
         ) : null}
 
         {displayedRounds.map((round) => (
-          <RoundSection emphasis={round.roundNumber === currentRound?.roundNumber} key={round.roundNumber} round={round} tr={tr} matchResults={matchResults} onScoreChange={handleScoreChange} />
+          <RoundSection emphasis={round.roundNumber === currentRound?.roundNumber} key={round.roundNumber} round={round} tr={tr} matchResults={matchResults} scoreInputs={scoreInputs} onDraftScoreChange={handleDraftScoreChange} onConfirmScore={handleConfirmScore} />
         ))}
 
         <View style={styles.metricCard}>
@@ -380,7 +398,7 @@ export default function RotationScreen() {
             <MaterialCommunityIcons color="#FFFFFF" name="shuffle-variant" size={23} />
           </View>
           <View style={styles.metricTextGroup}>
-            <Text style={styles.metricTitle}>示範排程摘要</Text>
+            <Text style={styles.metricTitle}>今日輪轉排程</Text>
             <Text style={styles.metricDescription}>
               {schedule ? `重複同場搭配 ${schedule.repeatPartnerCount} 次；每位球員至少輪換 ${schedule.minimumCourtVariety} 面球場。` : "完成 8 至 16 位正式報到名單後，將顯示四輪智慧輪轉摘要。"}
             </Text>
@@ -401,9 +419,9 @@ export default function RotationScreen() {
         <Pressable
           accessibilityLabel={currentRound ? (isCurrentRoundComplete ? `第 ${currentRound.roundNumber} 輪已完成` : "完成本輪") : "尚未可完成本輪"}
           accessibilityRole="button"
-          disabled={isCurrentRoundComplete}
+          disabled={isCurrentRoundComplete || !currentRound || currentRoundCompletedCount < (currentRound?.courts.length ?? 0)}
           onPress={handleBeginRoundCompletion}
-          style={({ pressed }) => [styles.completeRoundButton, isCurrentRoundComplete && styles.completeRoundButtonDone, pressed && !isCurrentRoundComplete && styles.buttonPressed]}
+          style={({ pressed }) => [styles.completeRoundButton, (isCurrentRoundComplete || currentRoundCompletedCount < (currentRound?.courts.length ?? 0)) && styles.completeRoundButtonDisabled, isCurrentRoundComplete && styles.completeRoundButtonDone, pressed && !isCurrentRoundComplete && currentRoundCompletedCount >= (currentRound?.courts.length ?? 0) && styles.buttonPressed]}
           testID="complete-round-button"
         >
           <MaterialCommunityIcons color={isCurrentRoundComplete ? "#167A5A" : "#785300"} name={isCurrentRoundComplete ? "check-circle" : "clipboard-check-outline"} size={23} />
@@ -448,6 +466,7 @@ export default function RotationScreen() {
         <Pressable
           accessibilityLabel="下一輪"
           accessibilityRole="button"
+          disabled={isLastRound || !canMoveToNextRound}
           onPress={handleNextRound}
           style={({ pressed }) => [styles.nextRoundButton, (isLastRound || !canMoveToNextRound) && styles.nextRoundButtonDisabled, pressed && !isLastRound && canMoveToNextRound && styles.buttonPressed]}
           testID="next-round-button"
@@ -609,6 +628,13 @@ const styles = StyleSheet.create({
     backgroundColor: "#DDE9E5",
     width: 1,
   },
+  roundProgressCard: { backgroundColor: "#F0F7F4", borderColor: "#BBDCD0", borderRadius: 17, borderWidth: 1, gap: 7, padding: 15 },
+  roundProgressTitle: { color: "#17312D", fontSize: 18, fontWeight: "900" },
+  roundProgressCount: { color: "#0F766E", fontSize: 17, fontWeight: "800" },
+  courtProgressList: { gap: 3 },
+  courtProgressDone: { color: "#167A5A", fontSize: 15, fontWeight: "800" },
+  courtProgressPending: { color: "#9B6200", fontSize: 15, fontWeight: "800" },
+  roundProgressHint: { color: "#765D1A", fontSize: 14, fontWeight: "700" },
   strategyNote: {
     alignItems: "flex-start",
     backgroundColor: "#EAF5F1",
@@ -859,6 +885,7 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     lineHeight: 27,
   },
+  completeRoundButtonDisabled: { backgroundColor: "#A7B9B4" },
   completeRoundButton: {
     alignItems: "center",
     backgroundColor: "#FFF7E1",

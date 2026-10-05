@@ -62,7 +62,7 @@ export default function RosterScreen() {
 
         <View style={styles.summaryCard}>
           <Text style={styles.summaryTitle}>{tr("今日球友")}</Text>
-          <Text style={styles.summaryText}>{tr("已報到")}：{checkedInPlayers.length} / {todayPlayers.length}</Text>
+          <Text style={styles.summaryText}>{tr("目前")} {todayPlayers.length} {tr("位球友")} · {tr("已報到")}：{checkedInPlayers.length} / {todayPlayers.length}</Text>
         </View>
 
         <Pressable
@@ -144,6 +144,7 @@ export default function RosterScreen() {
                 ? tr("至少 2 位已報到後，可確認今日球員。")
                 : tr("至少需要 2 位球友已報到，才能確認今日球員。")}
           </Text>
+          {!rosterConfirmed ? <Text style={styles.confirmHint}>確認後將進入智慧分組，正式名單不再任意調整。</Text> : null}
           <Pressable
             accessibilityLabel={rosterConfirmed ? "今日球員已確認" : "確認今日球員"}
             accessibilityRole="button"
@@ -200,6 +201,7 @@ const styles = StyleSheet.create({
   checkedInText: { color: "#167A5A" },
   confirmCard: { backgroundColor: "#FFF9E8", borderColor: "#F0D68A", borderRadius: 16, borderWidth: 1, gap: 12, padding: 16 },
   confirmText: { color: "#765D1A", fontSize: 16, lineHeight: 23 },
+  confirmHint: { color: "#765D1A", fontSize: 14, lineHeight: 20 },
   confirmButton: { alignItems: "center", backgroundColor: "#0F766E", borderRadius: 14, justifyContent: "center", minHeight: 56 },
   confirmButtonDisabled: { backgroundColor: "#A7B9B4" },
   confirmButtonText: { color: "#FFFFFF", fontSize: 17, fontWeight: "800" },
