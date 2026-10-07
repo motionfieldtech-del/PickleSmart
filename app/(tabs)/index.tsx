@@ -426,6 +426,13 @@ export default function HomeScreen() {
             testID="feedback-button"
             title={tr("活動回饋")}
           />
+          <ActionButton
+            description="回報使用問題或提供改善建議"
+            icon="email-edit-outline"
+            onPress={() => router.push("/problem-feedback" as never)}
+            testID="problem-feedback-button"
+            title="問題回饋"
+          />
         </View>
 
         <View accessibilityLiveRegion="polite" style={[styles.notice, !notice && styles.noticeHidden]}>

@@ -94,6 +94,7 @@ export default function RootLayout() {
             <Stack.Screen name="activity-complete" />
             <Stack.Screen name="feedback/[token]" />
             <Stack.Screen name="demo" />
+            <Stack.Screen name="problem-feedback" />
             <Stack.Screen name="grouping" />
             <Stack.Screen name="player-directory" />
             <Stack.Screen name="recommendation" />
