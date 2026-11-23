@@ -9,10 +9,11 @@ import {
   recordCheckIn,
   restoreActivitySession,
   settleCompletedActivity,
+  validateScheduleResults,
 } from "../lib/activity-session";
 import { createDemoPlayers } from "../lib/demo-session";
 import { createPendingMatchResult, completeMatchResult } from "../lib/match-results";
-import { createSmartRotationSchedule } from "../lib/rotation";
+import { createSinglesRotationSchedule, createSmallGroupRotationSchedule, createSmartRotationSchedule } from "../lib/rotation";
 import type { Player } from "../lib/grouping";
 
 function player(id: string, name = id): Player {
@@ -83,6 +84,52 @@ describe("Phase 2B-6 runtime flow contracts", () => {
     expect(settled.summary.matchResultsSnapshot[0]).toMatchObject({ matchId: "round-1-court-1", status: "completed", teamAScore: 11, teamBScore: 8, winnerTeam: "A" });
     expect(settled.summary.rotationScheduleSnapshot?.rounds).toHaveLength(4);
     expect(settled.nextSession.matchResults).toEqual([]);
+  });
+
+  it("保存 3 人小團體三輪比分，並將 AFS 標記為不適用", () => {
+    const players = Array.from({ length: 3 }, (_, index) => player(`small-${index + 1}`, `小團體球友${index + 1}`));
+    const schedule = createSmallGroupRotationSchedule(players, 0, players[0].id);
+    const matchResults = schedule.rounds.map((round) => {
+      const pending = createPendingMatchResult(round, round.courts[0]);
+      const completed = completeMatchResult(pending, "11", "7", "2026-11-23T00:00:00.000Z");
+      if ("error" in completed) throw new Error(completed.error);
+      return { ...completed, activityId: "activity-small", generation: "generation-small" };
+    });
+    const settled = settleCompletedActivity({
+      ...createInitialActivitySession(players, []),
+      activityId: "activity-small",
+      checkedInPlayerIds: players.map((item) => item.id),
+      rosterConfirmed: true,
+      groupingConfirmed: true,
+      groupingParticipantIds: players.map((item) => item.id),
+      completedRoundNumbers: [1, 2, 3],
+      rotationSchedule: schedule,
+      matchResults,
+    }, "keep");
+
+    expect(settled.summary).toMatchObject({ participantCount: 3, completedRoundCount: 3, competitionType: "small-group" });
+    expect(settled.summary.matchResultsSnapshot).toHaveLength(3);
+    expect(settled.summary.afsResult.status).toBe("NOT_AVAILABLE");
+    expect(settled.summary.afsResult.ruleResults.every((result) => result.status === "NOT_EVALUATED" && result.reason.includes("不適用"))).toBe(true);
+  });
+
+  it("逐一驗證 2–7 人與 8/13/16 人的排程、比分、活動/generation 身份", () => {
+    const cases = [2, 3, 4, 5, 6, 7, 8, 13, 16];
+    cases.forEach((count) => {
+      const players = Array.from({ length: count }, (_, index) => player(`contract-${count}-${index + 1}`));
+      const schedule = count === 2
+        ? createSinglesRotationSchedule(players)
+        : count <= 7
+          ? createSmallGroupRotationSchedule(players, 0, count % 2 === 1 ? players[0].id : undefined)
+          : createSmartRotationSchedule(players, 0, count % 2 === 1 ? players[0].id : undefined);
+      const results = schedule.rounds.flatMap((round) => round.courts.map((court) => {
+        const pending = createPendingMatchResult(round, court);
+        const completed = completeMatchResult(pending, "11", "9", "2026-11-23T00:00:00.000Z");
+        if ("error" in completed) throw new Error(completed.error);
+        return { ...completed, activityId: `activity-${count}`, generation: `generation-${count}` };
+      }));
+      expect(() => validateScheduleResults(schedule, results, `generation-${count}`, `activity-${count}`)).not.toThrow();
+    });
   });
 
   it("restores valid confirmation state and normalizes invalid confirmation state", () => {

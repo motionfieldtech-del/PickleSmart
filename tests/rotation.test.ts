@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { createDemoPlayers, demoPlayers } from "../lib/demo-session";
-import { createSinglesRotationSchedule, createSmartRotationSchedule, createThirteenPlayerRotationSchedule, demoRotationStrategy } from "../lib/rotation";
+import { createSinglesRotationSchedule, createSmallGroupRotationSchedule, createSmartRotationSchedule, createThirteenPlayerRotationSchedule, demoRotationStrategy } from "../lib/rotation";
 
 describe("示範輪轉排程", () => {
   it("2 人建立一場 1v1 單打排程", () => {
@@ -142,6 +142,58 @@ describe("示範輪轉排程", () => {
       if (playerCount === 16) {
         expect(counts.every((count) => count === 1)).toBe(true);
       }
+    });
+  });
+
+  it("3 人建立 A-B、A-C、B-C 三輪 1v1 循環", () => {
+    const players = createDemoPlayers(3);
+    const schedule = createSmallGroupRotationSchedule(players, 0, players[0].id);
+    const pairKeys = schedule.rounds.map((round) => round.courts[0].players.map((player) => player.id).sort().join("-"));
+
+    expect(schedule.mode).toBe("small-group");
+    expect(schedule.rounds).toHaveLength(3);
+    expect(new Set(pairKeys)).toEqual(new Set(["demo-01-demo-02", "demo-01-demo-03", "demo-02-demo-03"]));
+    expect(schedule.rounds.every((round) => round.courts.length === 1 && round.courts[0].players.length === 2)).toBe(true);
+    expect(schedule.rounds.every((round) => round.restingPlayers?.length === 1)).toBe(true);
+  });
+
+  it("4–7 人符合輪數、上場/輪休公平性、無連續輪休與不重複雙打隊友", () => {
+    const expectations = [
+      { playerCount: 4, rounds: 3, restPerRound: 0 },
+      { playerCount: 5, rounds: 5, restPerRound: 1 },
+      { playerCount: 6, rounds: 3, restPerRound: 2 },
+      { playerCount: 7, rounds: 7, restPerRound: 3 },
+    ];
+
+    expectations.forEach(({ playerCount, rounds, restPerRound }) => {
+      const players = createDemoPlayers(playerCount);
+      const schedule = createSmallGroupRotationSchedule(players, 0, restPerRound > 0 ? players[0].id : undefined);
+      const restCounts = new Map(players.map((player) => [player.id, 0]));
+      const partnerPairs = new Set<string>();
+
+      expect(schedule.rounds).toHaveLength(rounds);
+      schedule.rounds.forEach((round, roundIndex) => {
+        const resting = round.restingPlayers?.map((player) => player.id) ?? [];
+        const active = round.courts.flatMap((court) => court.players);
+        expect(round.courts).toHaveLength(1);
+        expect(active).toHaveLength(4);
+        expect(new Set(active.map((player) => player.id)).size).toBe(4);
+        expect(resting).toHaveLength(restPerRound);
+        resting.forEach((id) => restCounts.set(id, (restCounts.get(id) ?? 0) + 1));
+        if (roundIndex > 0) {
+          const previous = schedule.rounds[roundIndex - 1].restingPlayers?.map((player) => player.id) ?? [];
+          expect(resting.some((id) => previous.includes(id))).toBe(false);
+        }
+        const courtPlayers = round.courts[0].players;
+        [[courtPlayers[0], courtPlayers[1]], [courtPlayers[2], courtPlayers[3]]].forEach(([first, second]) => {
+          const key = [first.id, second.id].sort().join("-");
+          expect(partnerPairs.has(key)).toBe(false);
+          partnerPairs.add(key);
+        });
+      });
+
+      const counts = [...restCounts.values()];
+      expect(Math.max(...counts) - Math.min(...counts)).toBeLessThanOrEqual(1);
     });
   });
 });

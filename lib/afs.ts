@@ -62,6 +62,31 @@ export function calculateAfs(input: AfsEvaluationInput): AfsResult {
     opponentPairs: [],
     opponentDiversityRate: null,
   };
+  const participantCount = input.participants?.length;
+  const isSmallGroup = input.schedule?.mode === "small-group";
+  const isFormalActivity = participantCount !== undefined && participantCount >= 8 && participantCount <= 16;
+  if (isSmallGroup) {
+    const rules = [
+      ["R01", "參與人數適配", "負荷適配"], ["R02", "個人 RPE 適配", "負荷適配"],
+      ["R03", "整體負荷適配", "負荷適配"], ["R04", "每輪上場人數", "輪轉適配"],
+      ["R05", "四輪輪轉完整性", "輪轉適配"], ["R06", "休息安排適配", "輪轉適配"],
+      ["R07", "個人休息次數平衡", "公平性適配"], ["R08", "搭檔重複控制", "公平性適配"],
+      ["R09", "對手多樣性適配", "公平性適配"], ["R10", "分組完整性", "系統執行適配"],
+      ["R11", "活動流程完整性", "系統執行適配"], ["R12", "活動順利完成", "系統執行適配"],
+    ].map(([id, name, category]) => rule(id as AfsRuleResult["ruleId"], name, category as AfsRuleResult["category"], "NOT_EVALUATED", "小團體賽不適用 AFS 研究指標"));
+    return {
+      activityId: input.activityId ?? null,
+      calculatedAt: new Date().toISOString(),
+      afsScore: null,
+      status: "NOT_AVAILABLE",
+      passCount: 0,
+      failCount: 0,
+      notEvaluatedCount: rules.length,
+      evaluatedCount: 0,
+      ruleResults: rules,
+      metrics,
+    };
+  }
   const rules = [
     participantCountRule(input),
     rpeRangeRule(input),
@@ -80,9 +105,6 @@ export function calculateAfs(input: AfsEvaluationInput): AfsResult {
   const failCount = rules.filter((rule) => rule.status === "FAIL").length;
   const notEvaluatedCount = rules.length - passCount - failCount;
   const evaluatedCount = passCount + failCount;
-  const participantCount = input.participants?.length;
-  const isFormalActivity = participantCount !== undefined && participantCount >= 8 && participantCount <= 16;
-
   return {
     activityId: input.activityId ?? null,
     calculatedAt: new Date().toISOString(),

@@ -7,7 +7,7 @@ export type MatchResult = {
   matchId: string;
   activityId?: string;
   generation?: string;
-  roundNumber: 1 | 2 | 3 | 4;
+  roundNumber: 1 | 2 | 3 | 4 | 5 | 6 | 7;
   courtNumber: 1 | 2 | 3;
   teamAPlayerIds: string[];
   teamBPlayerIds: string[];

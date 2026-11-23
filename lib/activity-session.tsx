@@ -12,7 +12,7 @@ import {
 import { classifyActivityLoad } from "./activity-load";
 import { calculateAfs, type AfsResult } from "./afs";
 import type { GroupingResult, Player } from "./grouping";
-import type { RotationSchedule } from "./rotation";
+import { SMALL_GROUP_RULES, type RotationSchedule } from "./rotation";
 import {
   createPendingMatchResult,
   isValidMatchResult,
@@ -51,6 +51,7 @@ export type ActivityEndChoice = "keep" | "delete-new";
 export type CompletedActivitySummary = {
   participantCount: number;
   completedRoundCount: number;
+  competitionType?: "singles" | "small-group" | "doubles-rotation";
   groupingCompleted: boolean;
   status: "已完成";
   afsResult: AfsResult;
@@ -259,7 +260,7 @@ export function restoreActivitySession(value: unknown): ActivitySessionState {
   const completedRoundNumbers = Array.isArray(stored.completedRoundNumbers)
     ? stored.completedRoundNumbers.filter(
         (round): round is number =>
-          typeof round === "number" && round >= 1 && round <= 4,
+          typeof round === "number" && round >= 1 && round <= 7,
       )
     : [];
   const completedActivitySummary =
@@ -403,6 +404,12 @@ export function settleCompletedActivity(
   const summary: CompletedActivitySummary = {
     participantCount: session.todayPlayers.length,
     completedRoundCount: session.completedRoundNumbers.length,
+    competitionType:
+      session.rotationSchedule?.mode === "singles"
+        ? "singles"
+        : session.rotationSchedule?.mode === "small-group"
+          ? "small-group"
+          : "doubles-rotation",
     groupingCompleted: session.groupingConfirmed,
     status: "已完成",
     matchResultsSnapshot: session.matchResults.map((result) => ({
@@ -480,12 +487,19 @@ function validateSummary(value: unknown) {
   if (!value || typeof value !== "object")
     throw new PersistenceFormatError("完成摘要損毀；原件保留。");
   const summary = value as CompletedActivitySummary;
-  const isSingles = summary.rotationScheduleSnapshot?.mode === "singles";
+  const mode = summary.rotationScheduleSnapshot?.mode;
+  const isSingles = mode === "singles";
+  const isSmallGroup = mode === "small-group";
+  const expectedSmallGroupRounds = isSmallGroup
+    ? SMALL_GROUP_RULES[summary.participantCount as keyof typeof SMALL_GROUP_RULES]?.rounds
+    : undefined;
   if (
     !Number.isInteger(summary.participantCount) ||
     (isSingles
       ? summary.participantCount !== 2 || summary.completedRoundCount !== 1
-      : summary.participantCount < 8 || summary.participantCount > 16 || summary.completedRoundCount !== 4) ||
+      : isSmallGroup
+        ? summary.participantCount < 3 || summary.participantCount > 7 || summary.completedRoundCount !== expectedSmallGroupRounds
+        : summary.participantCount < 8 || summary.participantCount > 16 || summary.completedRoundCount !== 4) ||
     summary.status !== "已完成" ||
     summary.groupingCompleted !== true ||
     !summary.afsResult ||
@@ -494,7 +508,7 @@ function validateSummary(value: unknown) {
       (r) => !r || typeof r.ruleId !== "string" || typeof r.reason !== "string",
     )
   )
-    throw new PersistenceFormatError("完成摘要不符合單打或四輪完成契約；原件保留。");
+    throw new PersistenceFormatError("完成摘要不符合單打、小團體或四輪完成契約；原件保留。");
   if (
     !summary.rotationScheduleSnapshot ||
     !Array.isArray(summary.matchResultsSnapshot)
@@ -682,7 +696,7 @@ export function validateStoredSession(
   }
   if (
     stored.completedRoundNumbers.some(
-      (n) => !Number.isInteger(n) || n < 1 || n > 4,
+      (n) => !Number.isInteger(n) || n < 1 || n > 7,
     ) ||
     new Set(stored.completedRoundNumbers).size !==
       stored.completedRoundNumbers.length
@@ -776,6 +790,52 @@ export function validateScheduleResults(
         !isValidMatchResult(result)
       )
         throw new PersistenceFormatError("1v1 比分/隊伍/活動/generation 不一致；禁止重綁。");
+    }
+    return;
+  }
+  if (schedule.mode === "small-group") {
+    const playerCount = schedule.smallGroupPlayerCount;
+    const rule = playerCount ? SMALL_GROUP_RULES[playerCount] : undefined;
+    if (!rule || schedule.rounds.length !== rule.rounds || !Array.isArray(results))
+      throw new PersistenceFormatError("小團體排程或比賽格式錯誤。");
+    const roster = new Set<string>();
+    const partners = new Set<string>();
+    for (const [index, round] of schedule.rounds.entries()) {
+      const court = round.courts[0];
+      const all = [...(court?.players ?? []), ...(round.restingPlayers ?? [])];
+      const expectedRestingCount = rule.restCount;
+      const expectedCourtSize = playerCount === 3 ? 2 : 4;
+      if (
+        round.roundNumber !== index + 1 ||
+        round.courts.length !== 1 ||
+        !court ||
+        court.courtNumber !== 1 ||
+        court.players.length !== expectedCourtSize ||
+        (round.restingPlayers ?? []).length !== expectedRestingCount ||
+        all.length !== playerCount ||
+        all.some((player) => !isOfficialPlayer(player)) ||
+        new Set(all.map((player) => player.id)).size !== playerCount
+      )
+        throw new PersistenceFormatError("小團體上場/輪休名單不完整或互斥條件不符。");
+      if (index === 0) all.forEach((player) => roster.add(player.id));
+      if (all.length !== roster.size || all.some((player) => !roster.has(player.id)))
+        throw new PersistenceFormatError("小團體各輪參與者不一致。");
+      if (playerCount >= 4) {
+        const pair = court.players.map((player) => player.id);
+        for (const [first, second] of [[pair[0], pair[1]], [pair[2], pair[3]]] as const) {
+          const key = [first, second].sort().join("-");
+          if (partners.has(key)) throw new PersistenceFormatError("同一對雙打隊友不可在活動中重複搭檔。");
+          partners.add(key);
+        }
+      }
+    }
+    if (new Set(results.map((result) => result.matchId)).size !== results.length)
+      throw new PersistenceFormatError("小團體比賽 ID 重複。");
+    for (const result of results) {
+      const round = schedule.rounds.find((candidate) => candidate.roundNumber === result.roundNumber);
+      const court = round?.courts.find((candidate) => candidate.courtNumber === result.courtNumber);
+      if (!round || !court || !matchesCourt(result, round, court) || result.generation !== generation || result.activityId !== activityId || !isValidMatchResult(result))
+        throw new PersistenceFormatError("小團體比分/隊伍/活動/generation 不一致；禁止重綁。");
     }
     return;
   }
@@ -1093,20 +1153,30 @@ export function ActivitySessionProvider({
           await queue.idle();
           const source = current.current;
           const isSingles = source.rotationSchedule?.mode === "singles";
+          const isSmallGroup = source.rotationSchedule?.mode === "small-group";
+          const expectedRoundCount = isSingles
+            ? 1
+            : isSmallGroup
+              ? SMALL_GROUP_RULES[source.todayPlayers.length as keyof typeof SMALL_GROUP_RULES]?.rounds
+              : 4;
           if (
             !source.groupingConfirmed ||
             !source.groupingEvidence ||
             !source.rotationSchedule ||
             !source.rotationEvidence ||
-            source.completedRoundNumbers.length !== (isSingles ? 1 : 4) ||
+            source.completedRoundNumbers.length !== expectedRoundCount ||
             (isSingles
               ? source.checkedInPlayerIds.length !== 2
-              : source.checkedInPlayerIds.length < 8 || source.checkedInPlayerIds.length > 16)
+              : isSmallGroup
+                ? source.checkedInPlayerIds.length < 3 || source.checkedInPlayerIds.length > 7
+                : source.checkedInPlayerIds.length < 8 || source.checkedInPlayerIds.length > 16)
           )
             throw new PersistenceFormatError(
               isSingles
                 ? "1v1 正式完成需要 2 位球員、有效分組與單場完整證據。"
-                : "正式完成需要 8–16 人、有效分組與四輪完整證據。",
+                : isSmallGroup
+                  ? "小團體正式完成需要 3–7 人、有效分組與規定輪數完整證據。"
+                  : "正式完成需要 8–16 人、有效分組與四輪完整證據。",
             );
           validateScheduleResults(
             source.rotationSchedule,
@@ -1159,10 +1229,16 @@ export function ActivitySessionProvider({
         validateStoredSession(pending.current.target);
         const source = pending.current.source;
         const isSingles = source.rotationSchedule?.mode === "singles";
+        const isSmallGroup = source.rotationSchedule?.mode === "small-group";
+        const expectedRoundCount = isSingles
+          ? 1
+          : isSmallGroup
+            ? SMALL_GROUP_RULES[source.todayPlayers.length as keyof typeof SMALL_GROUP_RULES]?.rounds
+            : 4;
         if (
           !source.rotationSchedule ||
           !source.rotationEvidence ||
-          source.completedRoundNumbers.length !== (isSingles ? 1 : 4) ||
+          source.completedRoundNumbers.length !== expectedRoundCount ||
           !source.rotationSchedule.rounds.every((r) =>
             isScheduleRoundComplete(source.matchResults, r),
           )

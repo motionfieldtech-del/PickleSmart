@@ -6,7 +6,7 @@ export type CourtAssignment = {
 };
 
 export type RotationRound = {
-  roundNumber: 1 | 2 | 3 | 4;
+  roundNumber: 1 | 2 | 3 | 4 | 5 | 6 | 7;
   timeLabel: string;
   courts: CourtAssignment[];
   /** 本輪所有輪休者；12 人既有排程維持未設定。 */
@@ -19,17 +19,24 @@ export type RotationSchedule = {
   rounds: RotationRound[];
   repeatPartnerCount: number;
   minimumCourtVariety: number;
-  mode?: "doubles-rotation" | "singles";
+  mode?: "doubles-rotation" | "singles" | "small-group";
+  smallGroupPlayerCount?: 3 | 4 | 5 | 6 | 7;
 };
 
 export interface RotationStrategy {
   createSchedule(players: Player[], variation: number): RotationSchedule;
 }
 
-const TIME_LABELS = ["09:00 — 09:18", "09:20 — 09:38", "09:40 — 09:58", "10:00 — 10:18"];
+const TIME_LABELS = [
+  "09:00 — 09:18",
+  "09:20 — 09:38",
+  "09:40 — 09:58",
+  "10:00 — 10:18",
+  "10:20 — 10:38",
+  "10:40 — 10:58",
+  "11:00 — 11:18",
+];
 
-// 已驗證的示範配置：每一輪依序為球場 1、2、3 的四位球員索引。
-// 未來正式策略可實作 RotationStrategy 後取代此資料來源，頁面毋須調整。
 const COURT_PLAYER_INDEXES = [
   [
     [2, 1, 0, 5],
@@ -54,7 +61,7 @@ const COURT_PLAYER_INDEXES = [
 ] as const;
 
 function rotatePlayers(players: Player[], variation: number) {
-  const offset = (variation * 3) % players.length;
+  const offset = players.length === 0 ? 0 : (variation * 3) % players.length;
   return players.map((_, index) => players[(index + offset) % players.length]);
 }
 
@@ -74,22 +81,12 @@ function buildRounds(players: Player[]): RotationRound[] {
 }
 
 function getRestCount(playerCount: number) {
-  if (playerCount <= 8 || playerCount === 12) {
-    return 0;
-  }
-  if (playerCount >= 9 && playerCount <= 11) {
-    return playerCount - 8;
-  }
-  if (playerCount >= 12 && playerCount <= 16) {
-    return playerCount - 12;
-  }
+  if (playerCount <= 8 || playerCount === 12) return 0;
+  if (playerCount >= 9 && playerCount <= 11) return playerCount - 8;
+  if (playerCount >= 12 && playerCount <= 16) return playerCount - 12;
   return 0;
 }
 
-/**
- * 8 至 16 人的現場智慧輪轉：8 人與 12 人全員上場；9 至 11 人使用兩面球場，
- * 13 至 16 人使用三面球場。輪休名單每輪往後輪替，確保上一輪輪休者不會連續休息。
- */
 export function createSmartRotationSchedule(
   players: Player[],
   variation: number,
@@ -99,9 +96,7 @@ export function createSmartRotationSchedule(
     throw new Error("智慧輪轉排程需要 8 至 16 位已報到球員。");
   }
 
-  if (players.length === 12) {
-    return demoRotationStrategy.createSchedule(players, variation);
-  }
+  if (players.length === 12) return demoRotationStrategy.createSchedule(players, variation);
 
   const restCount = getRestCount(players.length);
   const selectedRestingIndex = firstRestingPlayerId
@@ -112,7 +107,7 @@ export function createSmartRotationSchedule(
     throw new Error("第一輪輪休球員必須存在於正式名單中。");
   }
 
-  const rounds: RotationRound[] = TIME_LABELS.map((timeLabel, roundIndex) => {
+  const rounds: RotationRound[] = TIME_LABELS.slice(0, 4).map((timeLabel, roundIndex) => {
     const restingPlayers = Array.from(
       { length: restCount },
       (_, restIndex) => players[(selectedRestingIndex + roundIndex * restCount + restIndex) % players.length],
@@ -140,39 +135,155 @@ export function createSmartRotationSchedule(
   };
 }
 
+export type SmallGroupRule = {
+  playerCount: 3 | 4 | 5 | 6 | 7;
+  rounds: number;
+  restCount: number;
+};
+
+export const SMALL_GROUP_RULES: Record<3 | 4 | 5 | 6 | 7, SmallGroupRule> = {
+  3: { playerCount: 3, rounds: 3, restCount: 1 },
+  4: { playerCount: 4, rounds: 3, restCount: 0 },
+  5: { playerCount: 5, rounds: 5, restCount: 1 },
+  6: { playerCount: 6, rounds: 3, restCount: 2 },
+  7: { playerCount: 7, rounds: 7, restCount: 3 },
+};
+
+function pairKey(first: Player, second: Player) {
+  return [first.id, second.id].sort().join("-");
+}
+
+function generatePairings(players: Player[]): Player[][][] {
+  if (players.length === 0) return [[]];
+  const first = players[0];
+  return players.slice(1).flatMap((second, index) =>
+    generatePairings([...players.slice(1, index + 1), ...players.slice(index + 2, players.length)]).map((rest) => [
+      [first, second],
+      ...rest,
+    ]),
+  );
+}
+
+function pairSkillDifference(pairing: Player[][]) {
+  const average = (pair: Player[]) => pair.reduce((sum, player) => sum + player.skillLevel, 0) / pair.length;
+  return Math.abs(average(pairing[0]) - average(pairing[1]));
+}
+
+function rotateFrom<T>(items: T[], start: number) {
+  return items.map((_, index) => items[(index + start) % items.length]);
+}
+
+/** 3–7 人固定一面球場的小團體排程；每場均為 1v1 或 2v2。 */
+export function createSmallGroupRotationSchedule(
+  players: Player[],
+  variation = 0,
+  firstRestingPlayerId?: string,
+): RotationSchedule {
+  if (players.length < 3 || players.length > 7) {
+    throw new Error("小團體排程需要 3 至 7 位已報到球員。");
+  }
+  const rule = SMALL_GROUP_RULES[players.length as 3 | 4 | 5 | 6 | 7];
+  const selectedIndex = firstRestingPlayerId
+    ? players.findIndex((player) => player.id === firstRestingPlayerId)
+    : 0;
+  if (selectedIndex < 0) throw new Error("第一輪輪休球員必須存在於正式名單中。");
+
+  if (players.length === 3) {
+    const ordered = rotateFrom(players, selectedIndex);
+    const rounds: RotationRound[] = ordered.map((restingPlayer, roundIndex) => {
+      const active = ordered.filter((player) => player.id !== restingPlayer.id);
+      return {
+        roundNumber: (roundIndex + 1) as RotationRound["roundNumber"],
+        timeLabel: TIME_LABELS[roundIndex],
+        courts: [{ courtNumber: 1 as const, players: active }],
+        restingPlayers: [restingPlayer],
+        restingPlayer,
+      };
+    });
+    return {
+      rounds,
+      repeatPartnerCount: 0,
+      minimumCourtVariety: 1,
+      mode: "small-group",
+      smallGroupPlayerCount: 3,
+    };
+  }
+
+  const restCount = rule.restCount;
+  const roundsPlayers = Array.from({ length: rule.rounds }, (_, roundIndex) => {
+    const restingPlayers = Array.from(
+      { length: restCount },
+      (_, restIndex) => players[(selectedIndex + roundIndex * restCount + restIndex) % players.length],
+    );
+    const restingIds = new Set(restingPlayers.map((player) => player.id));
+    return {
+      restingPlayers,
+      activePlayers: players.filter((player) => !restingIds.has(player.id)),
+    };
+  });
+
+  const options = roundsPlayers.map(({ activePlayers }) =>
+    generatePairings(activePlayers).sort((first, second) => pairSkillDifference(first) - pairSkillDifference(second)),
+  );
+  let best: { pairings: Player[][][]; score: number; signature: string } | null = null;
+  const usedPartners = new Set<string>();
+  const selected: Player[][][] = [];
+
+  const search = (roundIndex: number, score: number) => {
+    if (roundIndex === options.length) {
+      const signature = selected.flat().flat().map((player) => player.id).join("-");
+      if (!best || score < best.score || (score === best.score && signature < best.signature)) {
+        best = { pairings: selected.map((round) => round.map((pair) => [...pair])), score, signature };
+      }
+      return;
+    }
+    for (const pairing of options[roundIndex]) {
+      const keys = pairing.map(([first, second]) => pairKey(first, second));
+      if (keys.some((key) => usedPartners.has(key))) continue;
+      keys.forEach((key) => usedPartners.add(key));
+      selected.push(pairing);
+      search(roundIndex + 1, score + pairSkillDifference(pairing));
+      selected.pop();
+      keys.forEach((key) => usedPartners.delete(key));
+    }
+  };
+  search(0, 0);
+  if (!best) throw new Error("無法產生符合不重複隊友條件的小團體排程。");
+
+  const rounds: RotationRound[] = roundsPlayers.map(({ restingPlayers }, roundIndex) => ({
+    roundNumber: (roundIndex + 1) as RotationRound["roundNumber"],
+    timeLabel: TIME_LABELS[roundIndex],
+    courts: [{ courtNumber: 1 as const, players: best!.pairings[roundIndex].flat() }],
+    ...(restingPlayers.length > 0 ? { restingPlayers, restingPlayer: restingPlayers[0] } : {}),
+  }));
+
+  return {
+    rounds,
+    repeatPartnerCount: calculateRepeatPartners(rounds),
+    minimumCourtVariety: 1,
+    mode: "small-group",
+    smallGroupPlayerCount: players.length as 4 | 5 | 6 | 7,
+  };
+}
+
 /** 方案 A：兩位已報到球員進行一場 1v1 正式單打；不改變多人四輪規則。 */
 export function createSinglesRotationSchedule(players: Player[]): RotationSchedule {
-  if (players.length !== 2) {
-    throw new Error("單打排程需要剛好 2 位已報到球員。");
-  }
+  if (players.length !== 2) throw new Error("單打排程需要剛好 2 位已報到球員。");
   const round: RotationRound = {
     roundNumber: 1,
     timeLabel: TIME_LABELS[0],
     courts: [{ courtNumber: 1, players: [...players] }],
   };
-  return {
-    rounds: [round],
-    repeatPartnerCount: 0,
-    minimumCourtVariety: 1,
-    mode: "singles",
-  };
+  return { rounds: [round], repeatPartnerCount: 0, minimumCourtVariety: 1, mode: "singles" };
 }
 
-/** 13 人模式保留既有公開介面，並改由通用的 8 至 16 人輪轉策略處理。 */
-export function createThirteenPlayerRotationSchedule(
-  players: Player[],
-  firstRestingPlayerId: string,
-  variation: number,
-): RotationSchedule {
-  if (players.length !== 13) {
-    throw new Error("13 人輪休排程需要剛好 13 位球員。");
-  }
+export function createThirteenPlayerRotationSchedule(players: Player[], firstRestingPlayerId: string, variation: number): RotationSchedule {
+  if (players.length !== 13) throw new Error("13 人輪休排程需要剛好 13 位球員。");
   return createSmartRotationSchedule(players, variation, firstRestingPlayerId);
 }
 
 function calculateRepeatPartners(rounds: RotationRound[]) {
   const pairCounts = new Map<string, number>();
-
   rounds.forEach((round) => {
     round.courts.forEach((court) => {
       for (let first = 0; first < court.players.length; first += 1) {
@@ -183,7 +294,6 @@ function calculateRepeatPartners(rounds: RotationRound[]) {
       }
     });
   });
-
   return [...pairCounts.values()].reduce((total, count) => total + Math.max(0, count - 1), 0);
 }
 
@@ -191,31 +301,19 @@ function calculateMinimumCourtVariety(rounds: RotationRound[], players: Player[]
   return Math.min(
     ...players.map((player) => {
       const courts = new Set<number>();
-      rounds.forEach((round) => {
-        round.courts.forEach((court) => {
-          if (court.players.some((candidate) => candidate.id === player.id)) {
-            courts.add(court.courtNumber);
-          }
-        });
-      });
+      rounds.forEach((round) => round.courts.forEach((court) => {
+        if (court.players.some((candidate) => candidate.id === player.id)) courts.add(court.courtNumber);
+      }));
       return courts.size;
     }),
   );
 }
 
-/**
- * 第一版為介面驗證用的可替換示範策略：固定四輪結構，並以不同起始位移生成替代方案。
- * 日後可用正式智慧輪轉演算法實作同一個 RotationStrategy 介面而不改動頁面。
- */
 export const demoRotationStrategy: RotationStrategy = {
   createSchedule(players, variation) {
-    if (players.length !== 12) {
-      throw new Error("示範輪轉排程需要剛好 12 位球員。");
-    }
-
+    if (players.length !== 12) throw new Error("示範輪轉需要剛好 12 位球員。");
     const rotatedPlayers = rotatePlayers(players, variation);
     const rounds = buildRounds(rotatedPlayers);
-
     return {
       rounds,
       repeatPartnerCount: calculateRepeatPartners(rounds),

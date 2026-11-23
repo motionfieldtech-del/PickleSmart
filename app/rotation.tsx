@@ -11,7 +11,7 @@ import {
   useActivitySession,
 } from "@/lib/activity-session";
 import type { Player } from "@/lib/grouping";
-import { createSinglesRotationSchedule, createSmartRotationSchedule, type CourtAssignment, type RotationRound } from "@/lib/rotation";
+import { createSinglesRotationSchedule, createSmartRotationSchedule, createSmallGroupRotationSchedule, type CourtAssignment, type RotationRound } from "@/lib/rotation";
 import { useI18n } from "@/lib/i18n";
 import { completeMatchResult, createPendingMatchResult, getMatchId, isRoundComplete, mergeMatchResult, type MatchResult } from "@/lib/match-results";
 
@@ -129,13 +129,15 @@ export default function RotationScreen() {
   const isRosterRouteAllowed = canProceedAfterRosterConfirmation({ rosterConfirmed });
   const isGroupingRouteAllowed = isRosterRouteAllowed && groupingConfirmed;
   const isSinglesReady = checkedInPlayers.length === 2;
-  const isRotationReady = (checkedInPlayers.length >= 8 && checkedInPlayers.length <= 16) || isSinglesReady;
+  const isSmallGroupReady = checkedInPlayers.length >= 3 && checkedInPlayers.length <= 7;
+  const isRotationReady = (checkedInPlayers.length >= 8 && checkedInPlayers.length <= 16) || isSinglesReady || isSmallGroupReady;
   const schedule = useMemo(() => {
     if (storedSchedule) return storedSchedule;
     if (!isRotationReady) {
       return null;
     }
     if (isSinglesReady) return createSinglesRotationSchedule(checkedInPlayers);
+    if (isSmallGroupReady) return createSmallGroupRotationSchedule(checkedInPlayers, revision, checkedInPlayers.length % 2 !== 0 ? restingPlayerId ?? undefined : undefined);
     const selectedFirstRestingPlayerId = checkedInPlayers.length % 2 !== 0 ? restingPlayerId ?? undefined : undefined;
     return createSmartRotationSchedule(checkedInPlayers, revision, selectedFirstRestingPlayerId);
   }, [checkedInPlayers, isRotationReady, isSinglesReady, restingPlayerId, revision, storedSchedule]);
@@ -151,12 +153,12 @@ export default function RotationScreen() {
   const currentRound = schedule?.rounds[currentRoundIndex] ?? null;
   const currentActiveCount = currentRound ? currentRound.courts.flatMap((court) => court.players).length : 0;
   const displayedRounds = schedule ? (showFullSchedule ? schedule.rounds : currentRound ? [currentRound] : []) : [];
-  const isLastRound = schedule ? currentRoundIndex === schedule.rounds.length - 1 : true;
+  const isLastRound = Boolean(schedule && currentRoundIndex === schedule.rounds.length - 1);
   const currentRoundCompletedCount = currentRound ? currentRound.courts.filter((court) => matchResults.some((result) => result.matchId === getMatchId(currentRound.roundNumber, court.courtNumber) && result.status === "completed")).length : 0;
   const pendingCourtNumbers = currentRound ? currentRound.courts.filter((court) => !matchResults.some((result) => result.matchId === getMatchId(currentRound.roundNumber, court.courtNumber) && result.status === "completed")).map((court) => court.courtNumber) : [];
   const isCurrentRoundComplete = currentRound ? isRoundComplete(matchResults, currentRound.roundNumber, currentRound.courts.length) && completedRoundNumbers.includes(currentRound.roundNumber) : false;
   const canMoveToNextRound = currentRound && schedule ? canEnterNextRound(completedRoundNumbers, currentRound.roundNumber, schedule.rounds.length) : false;
-  /** 單打完成一場即可結束；多人仍須完成全部四輪。 */
+  /** 所有已核准輪次完成後才可結束；2–7 人使用各自規定輪數。 */
   // Compatibility marker for existing guard tests: const canEndMatch = groupingConfirmed;
   const canEndMatch = Boolean(groupingConfirmed && schedule && completedRoundNumbers.length >= schedule.rounds.length && schedule.rounds.every((round) => isRoundComplete(matchResults, round.roundNumber, round.courts.length)));
 
@@ -181,12 +183,12 @@ export default function RotationScreen() {
 
   const handleNextRound = () => {
     if (!currentRound || !schedule) {
-        setNotice("請先完成名單確認與分組，並確保已報到 2 位（單打）或 8–16 位（四輪）。");
+        setNotice("請先完成名單確認與分組，並確保已報到 2–7 位小團體或 8–16 位正式活動球友。");
       return;
     }
 
     if (isLastRound) {
-      setNotice(schedule.mode === "singles" ? "單場比分已完成；可結束比賽。" : "目前已是第 4 輪。您可查看完整排程或重新產生輪轉。 ");
+        setNotice(schedule.mode === "singles" ? "單場比分已完成；可結束比賽。" : schedule.mode === "small-group" ? `目前已是第 ${schedule.rounds.length} 輪。` : "目前已是第 4 輪。您可查看完整排程或重新產生輪轉。 ");
       return;
     }
 
@@ -207,7 +209,7 @@ export default function RotationScreen() {
 
   const handleBeginRoundCompletion = () => {
     if (!currentRound || !schedule) {
-      setNotice("尚未形成可進行的正式名單；請確認 2 位單打或 8–16 位四輪球友。");
+      setNotice("尚未形成可進行的排程；請確認 2–7 位小團體或 8–16 位正式活動球友。");
       return;
     }
 
@@ -232,8 +234,8 @@ export default function RotationScreen() {
     confirmRoundComplete(currentRound.roundNumber);
     setCompletionConfirmPending(false);
     setNotice(
-      isLastRound
-        ? (schedule.mode === "singles" ? "單場已由主持人確認完成，可結束比賽。" : "第 4 輪已由主持人確認完成，今日示範輪轉結束。")
+        isLastRound
+        ? (schedule.mode === "singles" ? "單場已由主持人確認完成，可結束比賽。" : schedule.mode === "small-group" ? `第 ${schedule.rounds.length} 輪已由主持人確認完成，可結束小團體賽。` : "第 4 輪已由主持人確認完成，今日示範輪轉結束。")
         : `第 ${currentRound.roundNumber} 輪已確認完成，現在可進入第 ${currentRound.roundNumber + 1} 輪。`,
     );
   };
@@ -357,13 +359,13 @@ export default function RotationScreen() {
           <View style={styles.summaryDivider} />
           <SummaryItem icon="tennis" label={tr("本輪上場")} value={`${currentActiveCount} ${tr("位")}`} />
           <View style={styles.summaryDivider} />
-          <SummaryItem icon="sync" label={tr("輪次")} value={`4 ${tr("輪")}`} />
+          <SummaryItem icon="sync" label={tr("輪次")} value={`${schedule?.rounds.length ?? "—"} ${tr("輪")}`} />
         </View>
 
         <View style={styles.strategyNote}>
           <MaterialCommunityIcons color="#0F766E" name="information-outline" size={22} />
           <Text style={styles.strategyNoteText}>
-            8 至 16 位即可啟動智慧輪轉；依實際人數安排 2 或 3 面球場與輪休，上一輪輪休者會在下一輪重新加入。
+            {schedule?.mode === "small-group" ? `小團體賽：${schedule.rounds.length} 輪、1 面球場；依規則安排上場與輪休，雙打隊友不重複。` : "2–7 位使用小團體規則；8 至 16 位使用正式四輪智慧輪轉，依實際人數安排球場與輪休。"}
           </Text>
         </View>
 
@@ -385,7 +387,7 @@ export default function RotationScreen() {
         {!isRotationReady ? (
           <View style={styles.workflowWarning} testID="rotation-roster-warning">
             <MaterialCommunityIcons color="#9B6200" name="alert-circle-outline" size={22} />
-            <Text style={styles.workflowWarningText}>目前總參加 {todayPlayers.length} 位、已報到 {checkedInPlayers.length} 位。智慧輪轉需要 8 至 16 位已報到球友。</Text>
+            <Text style={styles.workflowWarningText}>目前總參加 {todayPlayers.length} 位、已報到 {checkedInPlayers.length} 位。需要 2–7 位小團體或 8–16 位正式四輪名單。</Text>
           </View>
         ) : null}
 
@@ -400,7 +402,7 @@ export default function RotationScreen() {
           <View style={styles.metricTextGroup}>
             <Text style={styles.metricTitle}>今日輪轉排程</Text>
             <Text style={styles.metricDescription}>
-              {schedule ? `重複同場搭配 ${schedule.repeatPartnerCount} 次；每位球員至少輪換 ${schedule.minimumCourtVariety} 面球場。` : "完成 8 至 16 位正式報到名單後，將顯示四輪智慧輪轉摘要。"}
+              {schedule ? `${schedule.mode === "small-group" ? "小團體" : "正式"}排程：重複搭檔 ${schedule.repeatPartnerCount} 次；每位球員至少輪換 ${schedule.minimumCourtVariety} 面球場。` : "完成 2 至 7 位小團體或 8 至 16 位正式報到名單後，將顯示輪轉摘要。"}
             </Text>
           </View>
         </View>
@@ -471,7 +473,7 @@ export default function RotationScreen() {
           style={({ pressed }) => [styles.nextRoundButton, (isLastRound || !canMoveToNextRound) && styles.nextRoundButtonDisabled, pressed && !isLastRound && canMoveToNextRound && styles.buttonPressed]}
           testID="next-round-button"
         >
-          <Text style={styles.nextRoundButtonText}>{isLastRound ? "已是最後一輪" : canMoveToNextRound ? "進入下一輪" : "請先完成本輪"}</Text>
+          <Text style={styles.nextRoundButtonText}>{!schedule ? "尚未形成排程" : isLastRound ? "已是最後一輪" : canMoveToNextRound ? "進入下一輪" : "請先完成本輪"}</Text>
           <MaterialCommunityIcons color="#FFFFFF" name={isLastRound ? "check-circle-outline" : canMoveToNextRound ? "arrow-right" : "lock-outline"} size={24} />
         </Pressable>
 
@@ -495,7 +497,7 @@ export default function RotationScreen() {
           testID="end-match-button"
         >
           <MaterialCommunityIcons color="#FFFFFF" name="flag-checkered" size={23} />
-          <Text style={styles.endMatchButtonText}>{canEndMatch ? "結束比賽" : "完成分組後可結束比賽"}</Text>
+          <Text style={styles.endMatchButtonText}>{canEndMatch ? "結束比賽" : schedule ? "完成全部預定輪次後可結束比賽" : "完成分組並形成排程後可結束比賽"}</Text>
         </Pressable>
 
         {endMatchStep === "begin-confirm" ? (
